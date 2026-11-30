@@ -42,8 +42,8 @@
 
         <nav class="site-nav" aria-label="Primary">
           <a href="#features">Features</a>
-          <a href="#architecture">How It's Built</a>
-          <a href="#case-study">Offline GPS</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#how-it-works">How It Works</a>
           <a href="#docs">Docs</a>
         </nav>
 
@@ -97,8 +97,8 @@
             </p>
 
             <div class="hero-cta">
-              <a class="btn btn--primary" href="#case-study">Read Offline GPS Deep Dive</a>
-              <a class="btn btn--secondary" href="#architecture">See How It's Built</a>
+              <a class="btn btn--primary" href="#how-it-works">See How MOGI Works</a>
+              <a class="btn btn--secondary" href="#architecture">Explore Architecture</a>
             </div>
 
             <dl class="stack-strip" aria-label="Tech stack">
@@ -366,53 +366,58 @@
         </div>
       </section>
 
-      <!-- Case Study -->
-      <section class="section section--tinted" id="case-study">
+      <!-- Featured Deep Dive: How MOGI Works -->
+      <section class="section section--tinted" id="how-it-works">
         <div class="container">
           <div class="section-header">
             <p class="eyebrow">Featured Deep Dive</p>
-            <h2>Offline GPS &amp; Fixing the Stop-Sharing Hang</h2>
+            <h2>How MOGI Works</h2>
             <p class="section-lead">
-              How fixing a real bug where tapping "Stop Sharing" froze the app turned into a full
-              offline-first GPS and Start/Stop safety overhaul across the phone and Postgres.
+              From starting a live group session to staying tracked without cell service and
+              wrapping up stats at the end, here is how all the pieces fit together.
             </p>
           </div>
 
           <div class="case-grid">
             <article class="card">
-              <h3>1. Fixed the Cold-Start Lock Freeze</h3>
+              <h3>1. Start a Live Session or Join an Event</h3>
               <p>
-                On a fresh launch, the GPS storage engine tried to lock itself twice while
-                initializing—freezing <code>stopSession()</code> forever. Splitting out the
-                internal startup step and making Stop update the screen immediately fixed the hang.
+                Kick off a Quick Share session with your group (<code>1h</code>, <code>3h</code>, or
+                <code>6h</code>) or join a scheduled event with a saved route and waypoints. Your
+                phone starts foreground and background GPS tracking and shares your live pin with
+                teammates and web spectators.
               </p>
             </article>
 
             <article class="card">
-              <h3>2. Separate Queue for Offline Stops</h3>
+              <h3>2. Visualize Multiple Users on One 2D / 3D Map</h3>
               <p>
-                Riders sometimes start and stop indoors with 0 GPS points. Giving Stops their own
-                saved queue—and saving the Stop before clearing the active checkpoint—means offline
-                Stops don't get lost or come back to life after an app restart.
+                Everyone in the group shows up on the same Mapbox Standard or Satellite map—in flat
+                2D or tilted 3D terrain with elevation contours. Live pins animate smoothly, phone
+                battery stays visible, and quick safety check-ins (<code>OK</code>,
+                <code>Breakdown</code>, <code>Medical</code>, <code>Need Assistance</code>,
+                <code>Withdrawn</code>) broadcast right away.
               </p>
             </article>
 
             <article class="card">
-              <h3>3. Keeping Old &amp; New Rides Separate</h3>
+              <h3>3. Keep Tracking Offline When Signal Drops</h3>
               <p>
-                Every Start gets its own Ride ID. Batches never mix old and new rides, a late
-                "finalized" reply from Ride 1 checks inside the engine's lock before stopping
-                anything, and a simple Start/Stop counter cancels in-flight Starts if you tap Stop.
+                Inaccurate GPS fixes (<code>&gt; 35 m</code> off) get dropped before saving. When
+                cell service disappears, track points stay queued locally on the phone by Ride ID
+                and upload automatically once signal comes back. Meshtastic LoRa backend ingress is
+                also merged on <code>main</code> for no-cell relay <em>(mobile Bluetooth client in
+                progress)</em>.
               </p>
             </article>
 
             <article class="card">
-              <h3>4. Locking Concurrent Start &amp; Stop in Postgres</h3>
+              <h3>4. Stop Cleanly &amp; Wrap Up Session Stats</h3>
               <p>
-                If an old delayed Stop hits Postgres at the exact same moment a new Start is saving
-                Ride 2, row-only locks can miss the new row. Adding a quick per-rider transaction
-                lock before reading the table ensures the old Stop sees Ride 2 and safely does
-                nothing.
+                Tapping Stop turns off sharing on your phone immediately—even with no signal or 0
+                GPS points—queues the Stop to sync safely without interfering with newer sessions,
+                and lets the backend compute final distance, speed, elevation, and leaderboard
+                summaries.
               </p>
             </article>
           </div>
@@ -422,28 +427,36 @@
               <h4>What's Verified</h4>
               <ul>
                 <li>651 mobile unit tests passing on <code>main</code> (including 67 focused offline GPS/Stop tests) and 0 TypeScript errors.</li>
-                <li>7 live local Postgres scenarios + a real 2-connection concurrency test confirming the lock wait in <code>pg_locks</code>.</li>
+                <li>7 live local Postgres scenarios + a real 2-connection concurrency test confirming safe Start/Stop locking in <code>pg_locks</code>.</li>
               </ul>
             </div>
             <div>
               <h4>What Still Needs Real-Device Testing</h4>
               <ul>
-                <li>Physical iOS &amp; Android testing for OS background sleep, real cell dead zones, and force-closing the app mid-ride.</li>
+                <li>Physical iOS &amp; Android testing for OS background sleep, real cell dead zones, and force-closing the app mid-session.</li>
                 <li>Full automated Maestro E2E runs (setup is merged; full test flows are still open).</li>
               </ul>
             </div>
           </div>
 
-          <p class="section-link-row">
+          <div class="hero-cta section-link-row">
             <a
               class="btn btn--primary"
+              href="https://github.com/jrnels10/mogi-showcase/blob/main/docs/architecture.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Read Full Architecture Doc
+            </a>
+            <a
+              class="btn btn--secondary"
               href="https://github.com/jrnels10/mogi-showcase/blob/main/docs/deep-dive-offline-gps-quick-share.md"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Read the Full Deep Dive &amp; Diagrams
+              Read Offline GPS Technical Deep Dive
             </a>
-          </p>
+          </div>
         </div>
       </section>
 
