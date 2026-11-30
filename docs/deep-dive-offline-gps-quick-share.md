@@ -1,173 +1,173 @@
-# Case Study: Offline-First GPS Telemetry & Quick Share Lifecycle
+# Deep Dive: Offline GPS & Quick Share
 
 ## 1. The Problem
 
-Off-road motorcycle and backcountry trail riding exposes mobile location apps to worst-case distributed systems conditions:
+When people use live tracking outdoors—across groups, events, or remote areas—their phones deal with the worst possible network conditions:
 
-- **Intermittent and asymmetrical connectivity:** Riders drop into canyons with zero signal, momentarily regain high-latency 1-bar connections where HTTP requests hang indefinitely, or reconnect minutes later with queued requests settling out of order.
-- **OS background execution constraints:** Phones stay locked in pockets or mounted on handlebars. Background location callbacks can fire after the JS runtime restarts or while native location shutdown is still pending.
-- **Abrupt lifecycle transitions:** Riders tap **Stop Sharing** while offline (sometimes before a single GPS fix is recorded), force-quit the app immediately after stopping, or rapidly toggle `Stop → Start` and `Start → Stop` while network calls are still in flight.
+- **Spotty signal everywhere:** You drop into a canyon with zero bars, hit a ridge with 1 bar where requests hang forever, then reconnect miles later and old requests finish out of order.
+- **Locked phones in pockets:** Background GPS keeps running while the screen is off and can even wake up after the OS restarts the app's JavaScript engine.
+- **Fast taps in the real world:** Riders hit **Stop Sharing** with no cell signal (sometimes before even 1 GPS point is logged), swipe the app closed right after, or tap Stop and Start back-to-back while earlier network calls are still running.
 
-In MOGI, this surfaced as a real P0 defect: tapping **Stop Sharing** during an active Quick Share session could hang indefinitely with a spinner while live sharing remained active. Investigation uncovered a compound failure:
+This showed up in MOGI as a nasty bug: tapping **Stop Sharing** could get stuck on a loading spinner forever while live sharing kept going. Digging into the code turned up three causes stacking on top of each other:
 
-1. **Reentrant async mutex self-deadlock:** The local telemetry persistence engine auto-initialized lazily inside a serialized mutex, but its internal initialization path attempted to re-acquire the same mutex on cold start—permanently deadlocking the first `stopSession()` call after hydration.
-2. **Blocking teardown on Stop:** Stopping waited sequentially on network RPCs, historical track uploads, and native location shutdown before updating visible UI state.
-3. **Silent offline stop loss & missing stop gates:** Offline stop requests failed without durable queuing for 0-ping sessions, and in-flight foreground/background GPS callbacks lacked synchronous and persisted cutoffs.
+1. **A self-lock bug on cold start:** The local GPS storage engine used a lock to keep reads/writes in order, and tried to auto-initialize itself from inside a locked function—which tried to grab the same lock a second time and froze `stopSession()` forever.
+2. **Waiting on slow I/O before updating the screen:** Stop waited on server calls, track uploads, and native GPS shutdown before switching the button out of "active" state.
+3. **Dropped offline stops:** If you had no signal and 0 GPS points, the Stop never got saved for later, and background GPS callbacks didn't have a reliable way to know sharing had stopped.
 
 ---
 
-## 2. Engineering Requirements vs. Verified Guarantees
+## 2. What Should Happen vs. What Is Actually Verified
 
-A key lesson from fixing this subsystem was separating **desired product guarantees** from **what has actually been verified** at each test layer.
+One thing I tried to be strict about here is separating **what we designed it to do** from **what has actually been proven in tests vs. on real phones**.
 
-| Area | Product / Engineering Requirement | Current Verification Status |
+| Goal | What Should Happen | How It's Tested Right Now |
 |---|---|---|
-| **Immediate Local Stop** | Tapping Stop updates UI synchronously and halts new local GPS recording and live transmissions without waiting on network or native cleanup. | Verified via unit tests with hanging native/RPC mocks; native physical-device observation tracked open. |
-| **Offline Stop Durability (0+ Pings)** | An offline Stop queues one deduplicated durable stop notification—even with 0 GPS fixes—and survives app termination/relaunch without rehydrating the stopped session. | Verified via injected-storage unit tests (relaunch & storage-failure simulations); physical-device kill/relaunch tracked open. |
-| **Latest Device Intent Wins** | The device is the source of truth. If a rider taps Stop offline and taps Start again before the queued Stop delivers, the newer Start wins and supersedes the undelivered Stop. | Verified via unit tests + live local PostgreSQL sequential and two-connection concurrency tests. |
-| **Stale In-Flight Isolation** | A delayed old Stop request, late historical batch, or late finalized-upload response from stint `T1` must never delete live presence, overwrite coordinates, erase recovery snapshots, or stop the persistence engine for a newer stint `T2`. | Verified via unit tests (deferred storage/transport/RPC promises) + live local PostgreSQL assertions; end-to-end native device run tracked open. |
-| **Shared Team Session Isolation** | When Rider A stops in a shared team session, only Rider A's live marker and stint end; Rider B remains active, and Rider A can rejoin as a new stint while the session is active. | Verified via unit tests and live local PostgreSQL assertions; multi-device native test tracked open. |
+| **Instant Stop** | Tapping Stop immediately turns sharing off on screen and stops recording/sending new GPS, without waiting on the network. | Tested with unit tests using intentionally stuck network/native promises. Real phone testing still open. |
+| **Offline Stop (Even with 0 GPS Points)** | Stopping offline saves one stop request on the phone—even with 0 points—and stays stopped if you kill and reopen the app. | Tested with mock storage simulating crashes, disk errors, and restarts. Real phone kill/relaunch still open. |
+| **Latest Tap Wins** | Your phone is the source of truth. If you tap Stop offline and then tap Start again before the Stop sends, Start wins and cancels the old unsent Stop. | Tested with unit tests + live local Postgres tests (including 2 concurrent DB connections). |
+| **Old Requests Don't Break New Rides** | A slow old Stop, a late upload from an earlier ride, or an old server reply must never wipe out a brand-new ride's live pin, saved state, or GPS recorder. | Tested with deferred promises in unit tests + live local Postgres tests. Real phone run still open. |
+| **Shared Team Rides Stay Separate** | If Rider A stops in a group ride, only Rider A leaves; Rider B stays live, and Rider A can jump back in later. | Tested in unit tests and live local Postgres tests. Multi-phone test still open. |
 
 ---
 
-## 3. Architectural Approach
+## 3. How the Fix Works
 
-Rather than building a heavyweight sync framework, MOGI models live sharing and historical telemetry as **separate, bounded pipelines** coordinated by monotonic local lifecycle tokens and per-stint identifiers:
+Instead of adding a giant sync framework, live sharing and ride history stay separated into small, simple pieces held together by a Start/Stop counter and a unique ID for each ride attempt:
 
 ```mermaid
 flowchart TD
-    Action["User Action: Start / Stop"]
-    Token["Monotonic Lifecycle Tokens\n(Store Token + Background Serializer Token)"]
-    UI["Immediate Local State Cutoff\n(UI Inactive Synchronously)"]
-    StopGate["Fail-Closed Stop Gates\n(In-Memory Set + Persisted Active/Stopped Markers)"]
-    StopQ["Dedicated Durable Stop Queue\n(Serialized, Fail-Closed, Deduplicated by Session+Rider)"]
-    Spool["Write-Ahead Telemetry Spool\n(Per-Entry Stint Tagging)"]
-    Upload["Peek-Upload-Ack Service\n(Stint-Scoped Finalize Handling)"]
-    Server["Transactional Server Lifecycle\n(Per-Session+Rider Advisory Lock + Write Gate)"]
+    Action["Rider Taps Start or Stop"]
+    Token["Simple Start/Stop Counter\n(Blocks Stale Cleanup from Older Taps)"]
+    UI["Instant Screen Update\n(Sharing Turns Off Right Away)"]
+    StopGate["Background GPS Stop Check\n(In-Memory + Saved On/Off Markers)"]
+    StopQ["Saved Pending-Stop Queue\n(1 Entry per Ride, Works with 0 GPS Points)"]
+    Spool["Saved Local GPS Queue\n(Each Point Tagged with Its Ride ID)"]
+    Upload["Batch Uploader\n(Sends Old & New Rides Separately)"]
+    Server["Postgres Session Functions\n(Locks Each Rider's Session During Start/Stop)"]
 
     Action --> Token
     Action --> UI
     Action --> StopGate
-    Action -->|"Remote Stop Intent"| StopQ
-    StopQ -->|"Bounded Timeout Retries\n(Immediate + Startup + NetInfo)"| Server
-    Spool -->|"Historical Batches (Original Stint ID)"| Upload
+    Action -->|"When Stopping a Live Ride"| StopQ
+    StopQ -->|"Retries with Timeouts\n(Right Away, App Open, Reconnect)"| Server
+    Spool -->|"Uploads Saved Points Under Original Ride ID"| Upload
     Upload --> Server
 ```
 
-### Core Structural Decisions
-- **Dedicated durable stop queue separate from track history:** Historical telemetry requires ≥ 2 GPS points to form a track; a rider who starts and immediately stops indoors has 0 GPS fixes. Decoupling pending stop notifications into their own serialized, fail-closed queue ensures 0-ping offline stops are never dropped and never blocked behind large historical uploads.
-- **Persist-before-clear crash ordering:** On remote Stop, the durable pending-stop entry is persisted strictly *before* clearing the active recovery snapshot. If local storage fails, the active snapshot is retained rather than erased, and the UI remains stopped while surfacing a non-blocking retry indicator.
-- **Fail-closed background gating:** Background location tasks check both in-memory state and persisted active/stopped markers before accepting any fix. Even if the JS runtime restarts *and* server acknowledgment has already removed the pending-stop queue entry, a persisted stopped marker (or missing active marker, or storage read error) fails closed and drops the fix.
-- **Per-stint identity end-to-end:** Each explicit Start generates a fresh client stint UUID. Every spooled telemetry entry records its originating stint UUID, every stop notification carries its stint UUID and stop timestamp, and every recovery checkpoint stores its stint UUID.
+### Main Design Choices
+- **Separate Stop queue from Track History:** A saved ride track needs at least 2 GPS points, but someone who starts and stops indoors has 0 points. Giving Stops their own small saved queue means offline Stops never depend on having GPS points and never get stuck behind big track uploads.
+- **Save the Stop *before* clearing the active session:** On Stop, we save the pending Stop to disk first, and only clear the saved active-session checkpoint after that succeeds. If disk storage fails, we keep the checkpoint for recovery, still stop the UI immediately, and show a small retry notice.
+- **Background GPS checks saved markers:** Before the background GPS task saves a point, it checks both memory and saved on/off markers on disk. Even if iOS/Android restarts JavaScript—or the server already cleared the pending-stop queue—if the active marker is gone or storage throws an error, it refuses to record.
+- **Every Start gets its own unique Ride ID:** Every queued GPS point, pending Stop, and saved checkpoint carries that Ride ID so old and new rides never step on each other.
 
 ---
 
-## 4. Engineering Tradeoffs
+## 4. Tradeoffs
 
-| Decision | Tradeoff Accepted | Why It Was Chosen |
+| Choice | Downside Accepted | Why We Made It |
 |---|---|---|
-| **Synchronous local Stop before server ACK** | Server retains the rider's last-known marker (with its original GPS timestamp) while the device is offline until Stop arrives or session duration expires. | A hanging network request must never trap a rider in a spinner or keep recording GPS after they asked to stop. |
-| **Latest-device-intent-wins (supersede undelivered Stop on new Start)** | An undelivered offline Stop is discarded locally if the rider explicitly starts again on the same team session. | Blocking a rider from re-enabling sharing just to flush an obsolete Stop violates user intent and hurts field usability. |
-| **Serialized narrow locks over a global coordinator** | Separate lightweight promise queues protect the telemetry spool, pending-stop queue, snapshot checkpoint, and background context rather than a single global state machine. | Keeps failure domains isolated (e.g., slow native background shutdown cannot block immediate server stop dispatch) and avoids unnecessary architectural complexity. |
-| **Server-side transaction advisory lock on `(session, rider)`** | Serializes concurrent Start/Finalize/Leave RPCs for the same rider on the same session for milliseconds during commit. | Eliminates subtle PostgreSQL `READ COMMITTED` snapshot races without altering table schemas or holding broad table locks across different riders. |
+| **Turn sharing off locally before the server replies** | While the phone has zero signal, teammates still see the rider's last pin (with its old timestamp) until the Stop gets through or the timer expires. | A hung network call should never trap someone in a spinner or keep recording GPS after they hit Stop. |
+| **New Start cancels an unsent offline Stop** | The old unsent Stop is dropped locally if the rider starts sharing again on the same team session. | Forcing someone to wait for an old Stop to deliver before they can start sharing again would feel broken. |
+| **Small targeted queues instead of one big coordinator** | Four small serialized queues (GPS queue, Stop queue, checkpoint, background context) instead of one central state machine. | Keeps things simple and stops slow native cleanup from blocking a fast server Stop call. |
+| **Per-rider advisory lock in Postgres** | Concurrent Start and Stop calls for the same rider on the same session wait a few milliseconds for each other. | Completely stops a tricky Postgres timing bug without changing tables or blocking other riders. |
 
 ---
 
-## 5. Race Conditions & Failure Scenarios (Verified in Source)
+## 5. Timing Bugs & Races We Found and Fixed
 
-### Scenario A — Cold-Start Mutex Self-Deadlock & Hanging RPCs
-Calling `initialize()` from inside an already-locked mutex method deadlocked `stopSession()` forever. Extracting an unlocked internal initialization routine resolved the deadlock, and wrapping every Stop delivery RPC and native teardown call in bounded timeouts guarantees retry locks always release for subsequent reconnects.
+### 1. Cold-Start Lock Freeze & Hanging Calls
+Calling `initialize()` from inside a locked function froze `stopSession()` forever. Splitting out an internal unlocked initializer fixed the deadlock, and putting hard timeouts on Stop network calls ensures a stuck request can't block future reconnect retries.
 
-### Scenario B — Rapid `Stop → Start` and `Start → Stop` Mid-Flight
+### 2. Tapping Stop While Start Is Still Loading
 
 ```mermaid
 sequenceDiagram
     participant U as Rider
     participant S as Quick Share Store
-    participant BG as Background Context Serializer
-    participant P as Snapshot & Telemetry Persistence
+    participant BG as Background Context Queue
+    participant P as Local Storage & GPS Engine
 
-    U->>S: Start(T1) [token=1]
-    S->>P: await persistSnapshot(T1)
-    U->>S: Stop() while starting=true [token=2]
-    S->>BG: Mark stopped [bgToken=2]
-    S-->>U: Immediate idle UI (starting=false)
-    P-->>S: persistSnapshot(T1) resolves
-    S->>S: Re-check token (1 != 2) -> Abort!
-    S->>P: Conditional rollback (T1 only)
-    Note over S,P: Uploader never starts; isActive never set true
+    U->>S: Tap Start (Ride 1) [counter=1]
+    S->>P: Saving snapshot...
+    U->>S: Tap Stop before Start finishes [counter=2]
+    S->>BG: Mark stopped [bgCounter=2]
+    S-->>U: Screen goes idle right away
+    P-->>S: Snapshot save finishes
+    S->>S: Counter changed (1 != 2) -> Cancel Start!
+    S->>P: Clean up Ride 1 only
+    Note over S,P: Uploader never starts; sharing never turns back on
 ```
 
-Every `await` boundary during startup (session join, background setup, snapshot write, persistence startup) re-checks the monotonic lifecycle token. Final activation (`uploader.start()` + `isActive: true`) executes synchronously after the last `await` with zero intervening yields. If a newer `Start(T2)` has already taken over (`Start1 → Stop1 → Start2`), `Start1`'s abort skips destructive rollback so `T2` is never disturbed.
+Every `await` step inside Start re-checks the Start/Stop counter when it wakes up. The final step that flips sharing on happens synchronously with zero `await`s in between. And if a brand-new Start (`Ride 2`) already began after the Stop, the canceled `Ride 1` skips cleanup so it can't wipe out `Ride 2`.
 
-### Scenario C — Offline `Stop(T1) → Same-Session Start(T2) → Reconnect`
+### 3. Stopping Offline, Starting Again, Then Reconnecting
 
 ```mermaid
 sequenceDiagram
-    participant Spool as Local Spool (Shared Session)
-    participant Up as Upload Service
-    participant Eng as Persistence Engine (Mutex)
-    participant DB as Server Lifecycle
+    participant Spool as Local GPS Queue (Same Group Session)
+    participant Up as Uploader
+    participant Eng as GPS Engine (Locked)
+    participant DB as Server
 
-    Note over Spool: Contains unsent T1 points + new T2 points
-    Up->>Eng: peekBatch()
-    Eng-->>Up: Batch 1 tagged strictly with T1 (never mixed with T2)
-    Up->>DB: Upload Batch 1 (T1)
-    Note over DB: T1 is finalizing -> saves history, skips live marker update
-    alt Delayed finalized response for in-flight T1 after T2 starts
-        DB-->>Up: finalized=true (for T1)
-        Up->>Eng: acknowledgeBatch(T1, sessionKey)
-        Up->>Eng: stopSession(match: T1) [atomic inside mutex]
-        Eng-->>Up: null (active manifest is T2 != T1)
-        Note over Eng: T2 stays active and continues uploading!
+    Note over Spool: Has unsent points from Ride 1 + new points from Ride 2
+    Up->>Eng: Grab next batch
+    Eng-->>Up: Batch 1 with ONLY Ride 1 points (never mixed with Ride 2)
+    Up->>DB: Upload Batch 1 (Ride 1)
+    Note over DB: Ride 1 is already closing -> saves track history, skips live map pin
+    alt Old Ride 1 reply comes back "finalized" after Ride 2 already started
+        DB-->>Up: finalized (for Ride 1)
+        Up->>Eng: Remove Ride 1 batch from queue
+        Up->>Eng: Stop engine ONLY if active ride is still Ride 1
+        Eng-->>Up: Ignored (active ride is Ride 2!)
+        Note over Eng: Ride 2 stays active and uploads normally
     end
 ```
 
-Two subtle bugs caught during code review shaped this flow:
-1. **Spool stint mixing:** Because spools are keyed by `(sessionType, sessionId)`, restarting `T2` on the same shared team session originally caused `peekBatch()` to relabel retained `T1` points with `T2`'s manifest ID. Grouping batches strictly by contiguous matching `(trackingSessionId, userId)` preserves original stint attribution.
-2. **Stale finalized-upload shutdown:** Checking the active manifest *before* `await uploadBatch()` allowed a delayed `finalized: true` response for `T1` to stop a newly started `T2`. Evaluating the stint match atomically inside the persistence engine's mutex on `stopSession(match)` closed the race.
+Code review caught two real bugs here:
+1. **Mixing old points into a new ride:** Because queued GPS points are stored per group session, restarting on the same session used to label leftover `Ride 1` points with `Ride 2`'s ID. Batching now groups only matching consecutive Ride IDs.
+2. **Old server reply shutting down a new ride:** If `Ride 1`'s upload returned "already finalized" after `Ride 2` had already started, the uploader used to shut down the GPS engine blindly—killing `Ride 2`. Now the stop check runs inside the engine's lock and only stops if the active Ride ID still matches.
 
-Similarly, post-ACK recovery checkpoint cleanup is serialized inside the snapshot queue and scoped to `(sessionId, userId, trackingSessionId)` so a delayed `T1` Stop acknowledgment can never erase `T2`'s recovery snapshot across an async read/write boundary.
+The same Ride ID check + lock protects checkpoint cleanup when a delayed `Ride 1` Stop finishes, so it can never delete `Ride 2`'s recovery snapshot.
 
-### Scenario D — Concurrent `Start(T2)` vs. Delayed In-Flight `Stop(T1)` on PostgreSQL
+### 4. Concurrent Start & Delayed Stop Hitting Postgres at the Same Time
 
 ```mermaid
 sequenceDiagram
-    participant C1 as Connection 1: Start(T2)
-    participant Lock as PG Advisory Xact Lock (session, rider)
-    participant DB as PostgreSQL (READ COMMITTED)
-    participant C2 as Connection 2: Delayed Leave(T1)
+    participant C1 as Connection 1: Start (Ride 2)
+    participant Lock as Postgres Session Lock (session + rider)
+    participant DB as Postgres
+    participant C2 as Connection 2: Old Stop (Ride 1)
 
-    C1->>Lock: Acquire advisory_xact_lock
-    C1->>DB: Mark T1 finalizing, insert active T2 (stint 2), update live marker
-    C2->>Lock: Attempt advisory_xact_lock (BLOCKS before SELECT snapshot)
-    C1->>DB: COMMIT (releases lock)
+    C1->>Lock: Grab lock
+    C1->>DB: Close Ride 1, create active Ride 2, update live pin
+    C2->>Lock: Try to grab lock (WAITS here before reading DB)
+    C1->>DB: Commit (releases lock)
     Lock-->>C2: Lock acquired
-    C2->>DB: Fresh SELECT latest stint -> sees active T2 (T2 != T1)
-    C2-->>C2: Return superseded=true (no-op; T2 marker & session preserved)
+    C2->>DB: Read latest ride -> sees active Ride 2!
+    C2-->>C2: Return superseded=true (do nothing; Ride 2 stays live)
 ```
 
-Before adding the stable per-`(session, rider)` transaction advisory lock, row-level `FOR UPDATE` locking on the latest stint row suffered a classic `READ COMMITTED` visibility edge case: if `Leave(T1)` waited on `T1`'s row lock while `Start(T2)` marked `T1` finalizing and inserted `T2`, `Leave(T1)` woke up seeing `T1` as `finalizing` without restarting its `ORDER BY stint DESC LIMIT 1` scan—skipping the superseded guard and deleting `T2`'s live marker. Acquiring the advisory lock *before* taking the `SELECT` snapshot eliminated the race.
+Before adding this lock, locking only the existing `Ride 1` row wasn't enough in Postgres: if `Stop(Ride 1)` waited on `Ride 1`'s row while `Start(Ride 2)` closed `Ride 1` and inserted a new `Ride 2` row, `Stop(Ride 1)` woke up without seeing the newly inserted `Ride 2` row and deleted `Ride 2`'s live pin. Taking a transaction advisory lock on `(session, rider)` before reading the table fixed it cleanly.
 
 ---
 
-## 6. Validation & Remaining Gaps
+## 6. How It Was Tested (and What's Still Left)
 
-### What Was Verified
-- **Automated mobile unit & regression suites (`651` passing tests on `main`, `0` TypeScript errors):** Including `67` focused persistence/upload/stop tests independently verified with injected/deferred storage and transport doubles covering cold-start mutex safety, 0-ping offline stop queuing, storage-write failure retention, relaunch rehydration blocking, permanently hanging RPC timeouts, fail-closed background gating, rapid `Stop → Start` and `Start → Stop` activation races, per-stint spool separation, deferred finalized-upload responses, and serialized snapshot ACK cleanup.
-- **Live local PostgreSQL verification:**
-  - 7 sequential SQL scenarios executed in a rolled-back transaction (trigger-seeded placeholder stint adoption without phantom stints, delayed `Stop(T1)` returning `superseded: true`, late historical `T1`/`T2` batches saving history without touching live presence, 2-rider shared session isolation and rejoin).
-  - Dedicated two-connection concurrency regression script holding Connection 1's `Start(T2)` transaction open, verifying Connection 2's `Leave(T1)` genuinely blocks on the advisory lock via `pg_locks`, committing Connection 1, and asserting `superseded: true` with `T2` and its live marker intact.
+### Tested & Passing
+- **Mobile unit tests (`651` passing on `main`, `0` TypeScript errors):** Includes `67` focused tests using fake/delayed storage and network calls covering the cold-start lock fix, 0-point offline stops, disk-write failures, kill/relaunch rehydration, stuck RPC timeouts, background stop checks, rapid Start/Stop races, Ride ID batch separation, delayed finalized replies, and checkpoint cleanup.
+- **Live local Postgres tests:**
+  - 7 sequential database scenarios (adopting trigger-created initial rows cleanly, delayed old Stop returning `superseded: true`, late track uploads saving history without re-adding a live pin, and 2-rider group ride isolation/rejoin).
+  - A real **two-connection concurrency test** that holds Connection 1's `Start(Ride 2)` transaction open, confirms Connection 2's `Stop(Ride 1)` is actually waiting on the lock in `pg_locks`, commits Connection 1, and checks that `Ride 2` and its live pin survive untouched.
 
-### What Still Requires Validation
-- **Physical-device & simulator native integration (Open QA Ticket):** Automated unit tests stub native storage/location modules and do not exercise real iOS/Android OS background suspension, real cellular dead-zone transitions, or native process kill/relaunch recovery end-to-end.
-- **Automated Maestro E2E suites:** The Maestro E2E foundation is merged on `main`, while full Quick Share, live GPS, and event regression flows remain tracked as open QA issues.
+### Still Needs Testing
+- **Real iOS & Android device testing (open QA ticket):** Unit tests mock native storage and GPS; real-world iOS/Android background sleep, actual cell-tower handoffs, and force-closing the app on a physical phone still need end-to-end verification.
+- **Automated Maestro E2E runs:** The Maestro setup is merged on `main`, while full automated device test flows are still open QA tickets.
 
 ---
 
-## 7. Lessons Learned
+## 7. Takeaways
 
-1. **Treat "Stop" as its own durable domain event.** Piggybacking cancellation onto a historical track-upload queue breaks down immediately on 0-ping offline stops and couples urgent privacy/presence cutoffs to large background uploads.
-2. **Never trust a pre-`await` check across asynchronous lifecycle transitions.** Every `await` in Start, Stop, upload-finalize, and checkpoint cleanup is an interleaving point; state transitions must either re-check monotonic tokens or execute conditionally inside the owning lock/mutex.
-3. **Sequential SQL tests do not prove concurrency safety under `READ COMMITTED`.** Row-level `FOR UPDATE` on a changing "latest row" does not discover newly inserted rows; only a real two-connection test that holds a transaction open forces the lock/snapshot interleaving.
-4. **Separate unit-test confidence from native-runtime claims.** Fast Node tests catch state-machine and concurrency bugs rapidly, but being explicit about the remaining native-device verification boundary produces better software and more credible engineering documentation.
+1. **Treat "Stop" as its own saved action.** Don't bury Stop inside a track-upload queue—riders stop with 0 GPS points all the time.
+2. **Re-check state after every `await`.** Any async gap during Start, Stop, or cleanup is a chance for another tap to happen.
+3. **Test database timing bugs with two real connections.** Running SQL statements one after another won't catch `READ COMMITTED` lock races.
+4. **Be honest about what unit tests prove.** Fast unit tests are great for catching logic and timing bugs, but they don't replace testing background GPS on real phones.

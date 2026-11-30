@@ -1,85 +1,85 @@
-# MOGI Architecture & Engineering Tradeoffs
+# How MOGI Is Built
 
-This document describes the implemented architecture of MOGI as verified on the `main` branches of the mobile client and backend/web platform. Diagrams remain intentionally high-level to protect proprietary implementation details while explaining real engineering decisions and tradeoffs.
+This covers the actual architecture merged on `main` across the mobile app and backend. Diagrams stay high-level so private code and database internals stay private.
 
 ---
 
-## 1. System Boundary & Responsibility Split
+## 1. How Work Is Split Between Phone, Server, and Database
 
-MOGI splits responsibilities cleanly across three runtime boundaries so the mobile device stays responsive without connectivity while the backend remains authoritative for multi-rider shared sessions and post-ride analytics.
+The main goal is to keep the phone fast and usable with zero cell service, while letting Postgres handle shared rides and post-ride stats reliably.
 
 ```mermaid
 flowchart TD
-    subgraph Client["Mobile Client (Expo React Native)"]
-        M1["Immediate UI State & Map Rendering"]
-        M2["GPS Capture, Accuracy Filtering & Local Spool"]
-        M3["Offline Stop Queue & Lifecycle Fencing"]
+    subgraph Client["Mobile App (Expo React Native)"]
+        M1["Screens, Controls & Native Mapbox"]
+        M2["GPS Collection, Filtering & Local Queue"]
+        M3["Immediate Local Stop & Offline Retry Queue"]
     end
 
-    subgraph Server["API & Worker Tier (Fastify 4 / TypeScript / Redis)"]
-        S1["HTTP Telemetry & Media Routes"]
-        S2["Redis Read/Write Caching"]
-        S3["Background Ride Analytics Worker"]
+    subgraph Server["API & Background Worker (Fastify 4 / TypeScript / Redis)"]
+        S1["HTTP Endpoints & Media Helpers"]
+        S2["Redis Cache"]
+        S3["Post-Ride Stats Worker"]
     end
 
-    subgraph Data["Database & Realtime Tier (PostgreSQL / Supabase)"]
-        D1["Auth & Row-Level Access Control"]
-        D2["Transactional Stint & Stop Serialization"]
-        D3["Realtime Live Presence & Incident Broadcast"]
-        D4["Precomputed Session Summaries"]
+    subgraph Data["Database & Realtime (PostgreSQL / Supabase)"]
+        D1["Auth & Access Rules"]
+        D2["Start / Stop Session Locking"]
+        D3["Live Location & Alert Broadcasts"]
+        D4["Saved Ride Summaries"]
     end
 
-    Client -->|"Idempotent Batches & Stint-Scoped Stop RPCs"| Data
-    Client -->|"Live Presence & Status Updates"| Data
-    Client -->|"Auxiliary HTTP Requests"| Server
+    Client -->|"Upload GPS Batches & Sync Stops"| Data
+    Client -->|"Live Location & Status Updates"| Data
+    Client -->|"API Calls"| Server
     Server --> Data
-    Data -->|"Realtime Subscriptions"| Client
+    Data -->|"Live Updates"| Client
 ```
 
-| Boundary | Owns | Explicitly Does Not Own |
+| Part | What It Handles | What It Doesn't Handle |
 |---|---|---|
-| **Mobile Client** | Immediate UX responsiveness, native Mapbox rendering, GPS quality filtering, local crash-safe persistence, latest-device-intent Start/Stop decisions | Authoritative multi-rider session closure, server-side analytics computation |
-| **Database / Realtime Tier** | Transactional stint lifecycle serialization, write-gate enforcement on finalized sessions, idempotent batch storage, Realtime fan-out to riders and spectators | Client UI responsiveness, offline track buffering |
-| **API & Worker Tier** | Auxiliary HTTP endpoints, Redis caching, asynchronous ride-summary computation after stint finalization | Real-time foreground GPS cutoff on rider devices |
+| **Mobile App** | Fast UI, Mapbox maps, GPS filtering, saving tracks offline, instant Start/Stop response on the device | Ending a shared ride for other riders, calculating final server summaries |
+| **Postgres / Realtime** | Locking Start/Stop safely, rejecting duplicate uploads, pushing live locations and alerts to viewers | Waiting on the user's screen or buffering tracks offline |
+| **Fastify Server & Worker** | Extra API routes, Redis caching, building ride stats after a ride finishes | Controlling live GPS on the phone |
 
-> **In-Development Hardware Extension (Not Shipped on Mobile `main`):** The backend repository includes a merged, unit-tested Meshtastic/LoRa packet codec and HQ serial gateway ingress path for cellular gap-filling. The corresponding mobile Bluetooth Low Energy (BLE) client and fallback UI remain on an unmerged feature branch behind a feature flag and are not yet part of the shipped mobile architecture.
-
----
-
-## 2. Expo / React Native Application Structure
-
-The mobile client uses a native stack navigator separating low-frequency management flows from high-frequency real-time map screens:
-
-- **Low-frequency flows:** Authentication, Home activity feed, Events browser, Teams management, Profile & unit preferences, Event creation.
-- **High-frequency map surfaces:**
-  - **Live Map:** Real-time tracking for organized events and ad-hoc team Quick Share sessions, 2D/3D terrain, overlays, incident markers, and telemetry HUD.
-  - **Course Editor:** Dedicated map editing workflow isolated from live tracking state, supporting route drawing, GPX import, waypoint icon placement, distance calculation, and undo/redo.
-- **Platform boundaries:** Map-heavy components split into `.native.tsx` (native Mapbox SDK) and `.web.tsx` fallbacks so native-only Mapbox primitives never leak into non-native bundles.
-- **Pure logic extraction:** Core domain logic—GPS filtering, haversine geometry, interpolation, persistence queues, ride analytics, status sanitization, and unit conversion—lives in pure TypeScript utility modules independent of React Native UI components. This allows fast Node-based unit tests (`651` tests on `main`) without booting a native runtime.
+> **Work in progress (not yet on mobile `main`):** The backend already has merged, unit-tested support for receiving Meshtastic/LoRa packets over a serial gateway for no-cell areas. The mobile Bluetooth connection and UI are still on an unfinished feature branch behind a flag, so they aren't listed as shipped features.
 
 ---
 
-## 3. State Management & Render Isolation
+## 2. Mobile App Setup
 
-High-frequency GPS updates (up to 1 Hz) and map-layer toggles can easily degrade frame rates in React Native if they trigger re-renders of the root `<MapView>`. MOGI mitigates this through strict Zustand store boundaries and leaf-component subscriptions:
+The mobile app uses a standard React Navigation stack split into two kinds of screens:
+
+- **Regular screens:** Login/Sign Up, Home feed, Events, Teams, Profile & unit settings, Create Event.
+- **Map screens:**
+  - **Live Map:** Shows your live location, teammates, event courses, 2D/3D terrain, topo lines, Quick Share controls, and safety alerts.
+  - **Edit Map:** Separate screen for drawing routes, importing GPX files, placing waypoint icons, checking route distance, and undo/redo.
+- **Native vs. web split:** Mapbox components are split into `.native.tsx` and `.web.tsx` files so native-only map SDK code stays cleanly separated.
+- **Plain TypeScript helpers:** Core logic—GPS filtering, distance math, offline queues, ride stats, status checks, and unit formatting—lives in plain TypeScript files outside of React components. That makes it easy to run `651` fast Node unit tests without spinning up a simulator.
+
+---
+
+## 3. Keeping the Map Smooth (State Management)
+
+If every GPS ping or layer toggle re-rendered the whole map screen, the app would stutter. MOGI avoids that by keeping Zustand stores small and separate:
 
 ```mermaid
 flowchart TD
-    subgraph Stores["Isolated Zustand Stores"]
-        U["User & Profile Store"]
-        ML["Map Layers Store\n(Basemap, Topo Contours)"]
-        FR["Free-Ride / Quick Share Store\n(Session, Stop Gate, Queues)"]
-        ED["Event Details Store"]
-        C["Competitors Store"]
-        DR["Course Draw Store\n(GeoJSON + Undo/Redo)"]
+    subgraph Stores["Separate Zustand Stores"]
+        U["User & Profile"]
+        ML["Map Layers\n(Standard/Satellite, Contours)"]
+        FR["Quick Share\n(Active Ride, Stop Queue)"]
+        ED["Event Details"]
+        C["Live Riders"]
+        DR["Route Drawing\n(GeoJSON + Undo/Redo)"]
     end
 
-    subgraph LiveMap["LiveMapScreen (Minimal Top-Level Subscriptions)"]
-        MV["Mapbox Native Viewport"]
-        FAB["MapLayersFab\n(Leaf Subscription)"]
-        TC["TopoContoursLayer\n(Leaf Subscription)"]
-        LM["LiveMarkers\n(Imperative Animation Controller)"]
-        FRSheet["FreeRideControlSheet\n(Leaf Subscription)"]
+    subgraph LiveMap["Live Map Screen"]
+        MV["Mapbox Native Map"]
+        FAB["Map Layers Button"]
+        TC["Topo Contours Layer"]
+        LM["Live Rider Markers\n(Smooth Animation Controller)"]
+        FRSheet["Quick Share Sheet"]
     end
 
     ML --> FAB
@@ -89,70 +89,69 @@ flowchart TD
     ED --> MV
 ```
 
-### Key State Tradeoffs
-- **Leaf subscriptions over prop drilling:** Controls like the Map Layers floating button and Topo Contours overlay subscribe directly to narrow Zustand selectors so toggling overlays does not re-render unrelated map children.
-- **Imperative marker animation:** Rather than driving 60 fps React state updates per competitor ping, live rider movement passes through a dedicated competitor animation controller that smoothly interpolates coordinates and snaps to the latest position after app backgrounding so stale trajectories are never replayed on resume.
-- **Course editing isolation:** Course geometry and undo/redo history live in a separate draw store, preventing editing mutations from interfering with live tracking subscriptions.
+### Practical Choices Made
+- **Subscribe only where needed:** Buttons and map overlays read only the tiny slice of state they care about, so flipping topo contours on/off doesn't re-render the rest of the map.
+- **Smooth markers without React lag:** Rider markers move through a small animation controller instead of forcing React to re-render 60 times a second. When you come back from the background, markers jump straight to the rider's current spot instead of replaying old movements.
+- **Separate drawing state:** Route drawing and undo/redo live in their own store so editing a course never messes with live tracking.
 
 ---
 
-## 4. Native Mapbox Rendering & Layering Architecture
+## 4. Mapbox 3D Terrain & Layer Order
 
-MOGI renders directly on `@rnmapbox/maps` using Mapbox's Standard style family rather than legacy static raster basemaps.
+MOGI uses Mapbox's newer Standard styles and supports four combinations cleanly:
 
-### Four-Mode Map Matrix
-| Mode | Basemap Style | Camera Pitch | Elevation Model |
+| Mode | Map Style | Tilt | 3D Elevation |
 |---|---|---|---|
-| **Standard 2D** *(default)* | Mapbox Standard | `0°` | Disabled |
-| **Standard 3D** | Mapbox Standard | `55°` | `mapbox-terrain-dem-v1` (`1.5×` exaggeration) |
-| **Satellite 2D** | Mapbox Standard Satellite | `0°` | Disabled |
-| **Satellite 3D** | Mapbox Standard Satellite | `55°` | `mapbox-terrain-dem-v1` (`1.5×` exaggeration) |
+| **Standard 2D** *(default)* | Mapbox Standard | `0°` | Off |
+| **Standard 3D** | Mapbox Standard | `55°` | On (`1.5×` height) |
+| **Satellite 2D** | Mapbox Standard Satellite | `0°` | Off |
+| **Satellite 3D** | Mapbox Standard Satellite | `55°` | On (`1.5×` height) |
 
-Dynamic lighting (`day`, `dawn`, `dusk`, `night`) adapts automatically by time of day on Standard styles, and contour line/halo palettes adjust contrast for light vs. dark presets and satellite imagery.
+On the Standard map, lighting adjusts automatically for time of day (`day`, `dawn`, `dusk`, `night`), and contour colors switch to stay readable on both dark lighting and satellite imagery.
 
-### Native Layer Stack (Bottom to Top on `main`)
+### Layer Order (Bottom to Top on `main`)
 
 ```mermaid
 flowchart BT
-    B0["1. Mapbox Standard or Standard Satellite Basemap\n(+ Optional 3D DEM Terrain Source)"]
-    B1["2. Trail Network Overlay — slot='bottom'"]
-    B2["3. Topo Contours Overlay — slot='bottom'\n(Index z11+, Labels z12+, Intermediate z14+, Native m/ft Expressions)"]
-    B3["4. Mapbox Standard 2D/3D POI & Place Labels\n(Remains Above Ground Lines)"]
-    B4["5. Recorded Ride Tracks & Event Course Geometry"]
-    B5["6. Rider Status / Incident Markers"]
-    B6["7. Native User Location Puck & GPU-Interpolated Live Rider Markers"]
+    B0["1. Mapbox Standard or Satellite Map\n(+ Optional 3D Elevation Terrain)"]
+    B1["2. Trail Lines — slot='bottom'"]
+    B2["3. Topo Contour Lines — slot='bottom'\n(Major lines z11+, Labels z12+, Minor lines z14+, Feet or Meters)"]
+    B3["4. Mapbox Place & Peak Names\n(Stay Readable Above Trails in 2D)"]
+    B4["5. Recorded Ride Tracks & Event Course"]
+    B5["6. Safety / Incident Pins"]
+    B6["7. Your Location Dot & Live Rider Markers"]
 
     B0 --> B1 --> B2 --> B3 --> B4 --> B5 --> B6
 ```
 
-### Concrete Native Rendering Tradeoffs & Fixes
-1. **Preventing 2D POI Label Obscuration (`slot="bottom"`):** Ground trail lines and contours were initially mounted in `slot="middle"`. In 3D mode, Mapbox billboards POI labels above terrain so labels stayed readable; in flattened 2D mode, `slot="middle"` lines rendered across POI labels. Anchoring trails and contours in `slot="bottom"` keeps Mapbox place/POI labels readable in both 2D and 3D while preserving course and marker priority on top.
-2. **Working Around iOS Native Layer-Waiter Limitations:** When a layer mounts before its target `belowLayerID` exists in the native style, `@rnmapbox/maps` queues it in an internal waiter map whose iOS completion hook was incomplete, causing default-ON contours to stay invisible on cold load until toggled OFF→ON. Mounting the anchor layer in deterministic order and synchronizing readiness resolved initial-load rendering.
-3. **Zero Tile Waste When Disabled:** Disabled overlays return `null`, unmounting the underlying native vector source completely so no background tile fetches occur while off.
-4. **Native Style Expressions for Elevation Units:** Metric (`m`) and imperial (`ft`) contour elevation labels are computed via pure Mapbox style expressions directly on the GPU rather than re-processing tile features in JS.
+### Real Mapbox Problems We Ran Into & Fixed
+1. **Trail lines covering up place names in 2D:** Putting trails and contours in `slot="middle"` looked fine in 3D because Mapbox floats labels above 3D hills, but in flat 2D mode the green trail lines drew right over mountain and place names. Moving trails and contours to `slot="bottom"` fixed 2D readability while keeping courses and rider markers on top.
+2. **Contours not showing on first load on iOS:** On iOS, mounting the contour layer before its target trail layer existed caused `@rnmapbox/maps` to miss attaching it until you toggled it off and back on. Fixing the mount order and layer sync made default-ON contours show up immediately.
+3. **No wasted data when turned off:** When an overlay is toggled off, the component returns `null`, which unmounts the Mapbox source so it stops downloading tiles completely.
+4. **Native feet/meters labels:** Converting meters to feet for contour labels runs directly inside Mapbox's native style expression instead of re-processing every line in JavaScript.
 
 ---
 
-## 5. GPS Collection, Background Execution & Offline Upload Pipeline
+## 5. GPS Filtering & Offline Uploads
 
 ```mermaid
 flowchart LR
-    OS["OS Location Services\n(Foreground Watch + Background Task)"]
-    Filter["GPS Quality Filter\n(≤ 35 m Accuracy, Valid Bounds,\nMonotonic Timestamp)"]
-    Gate["Fail-Closed Stop Gate\n(In-Memory + Persisted Active/Stopped Markers)"]
-    Spool["Mutex-Serialized Local Spool\n(Per-Stint Entry Tagging)"]
-    Upload["Peek-Upload-Ack Service\n(Cadence, NetInfo, AppState)"]
-    Live["Debounced Live Presence Publisher\n(5 s Throttle + Immediate Safety Bypass)"]
+    OS["Phone GPS\n(Foreground + Background)"]
+    Gate["Stop Check\n(In-Memory + Saved Markers)"]
+    Filter["GPS Cleanup\n(Under 35 m Accuracy,\nValid Coords & Timestamps)"]
+    Queue["Local Saved Queue\n(Tagged by Ride ID)"]
+    Upload["Batch Uploader\n(Timer, Reconnect, App Open)"]
+    Live["Live Map Ping\n(Every 5 s, or Instant for Safety Alerts)"]
 
     OS --> Gate
-    Gate -->|"Active Session Only"| Filter
-    Filter --> Spool
+    Gate -->|"Only While Active"| Filter
+    Filter --> Queue
     Filter --> Live
-    Spool --> Upload
+    Queue --> Upload
 ```
 
-- **Strict accuracy guardrail:** Fixes with horizontal accuracy worse than `35 m` or non-monotonic timestamps are rejected before entering durable storage so approximate fixes and GPS multipath jumps do not corrupt track geometry or distance metrics.
-- **Debounced live vs. durable history:** Routine `OK` live presence upserts throttle to 5-second intervals to conserve battery and bandwidth, while non-`OK` safety status transitions (`BREAKDOWN`, `MEDICAL`, `NEED_ASSISTANCE`, `WITHDRAWN`) bypass the throttle immediately. Full-resolution track history spools locally and uploads in deterministic idempotent batches.
-- **Cross-repo analytics parity:** Client-side live ride metrics and server-side post-ride summary computation share an explicit parity contract verified by unit tests in both repositories.
+- **Bad GPS points get dropped early:** Readings less accurate than `35 m` or with out-of-order timestamps are ignored so jumpy GPS doesn't ruin routes or mileage.
+- **Battery-friendly live pings with instant alerts:** Normal `OK` location updates go out every 5 seconds to save battery, while safety status changes (`Breakdown`, `Medical`, `Need Assistance`, `Withdrawn`) send right away.
+- **Same math on phone and server:** Live stats shown on the phone and final stats built on the server follow the same shared calculation rules, checked by matching unit tests in both repos.
 
-For the full concurrency analysis of offline Stops, background teardown, and stint isolation, see the flagship case study: **[Offline-First GPS Telemetry & Quick Share](./deep-dive-offline-gps-quick-share.md)**.
+For the full story on how offline tracking, Stop hangs, and Start/Stop timing races work, see **[Offline GPS & Quick Share Deep Dive](./deep-dive-offline-gps-quick-share.md)**.

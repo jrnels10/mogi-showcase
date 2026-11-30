@@ -1,62 +1,62 @@
-# MOGI Capabilities & Verification Scope
+# What's Built & How It's Tested
 
-This catalog documents capabilities implemented on the `main` branches of MOGI, explicitly separating **what is implemented and merged**, **what has automated or simulator/database evidence**, and **what still requires physical-device validation**. Unmerged features (such as USFS MVUM overlays and mobile Meshtastic BLE integration) are intentionally excluded from this list until merged to `main`.
+Everything listed below is merged on `main`, along with an honest note on how it has been tested so far. Unfinished work on feature branches (like USFS MVUM maps and mobile Meshtastic Bluetooth) is left out until it's merged and verified.
 
-> *Sanitized iOS screenshots for each section below will be added in Phase 4.*
-
----
-
-## 1. Mapbox Standard, Satellite Imagery & 3D Terrain
-
-- **What is implemented (`main`):**
-  - Four-mode map matrix combining **Mapbox Standard** (default) and **Mapbox Standard Satellite** with independent **2D (`0°` pitch)** and **3D (`55°` pitch + DEM elevation at `1.5×` exaggeration)** toggles.
-  - Camera coordinates, zoom, follow state, overlays, and markers persist seamlessly across basemap and 2D/3D switches.
-  - Time-of-day dynamic lighting presets (`day`, `dawn`, `dusk`, `night`) on Standard basemap styles.
-- **Validation status:** **Implemented / Unit-tested** (`17` dedicated tests covering the 4-mode matrix, preference persistence, and late-hydration handling; `0` TypeScript errors). Physical iOS/Android visual verification and screenshot capture pending.
+> *Clean iOS screenshots for each section will be added in Phase 4.*
 
 ---
 
-## 2. Topographic Contours & Native Layer Stacking
+## 1. Standard & Satellite Maps with 3D Terrain
 
-- **What is implemented (`main`):**
-  - Transparent vector elevation contours sourced from Mapbox Terrain v2, enabled by default (`contoursVisible: true`) with persisted user toggle.
-  - Adaptive zoom stepping: index contours at `z11+`, elevation labels at `z12+`, and intermediate contours at `z14+` (excluding coastline artifacts).
-  - Pure native Mapbox style expressions switching between metric (`m`) and imperial (`ft`) elevation labels, with contrast palettes adapted for light/dark lighting and satellite imagery.
-  - Anchored in `slot="bottom"` alongside trail overlays so Mapbox Standard POI and place labels remain readable in 2D mode while preserving 3D terrain billboarding and higher-priority course/marker layers.
-  - Unmounts the native vector source completely when toggled off so zero background contour tiles are requested.
-- **Validation status:** **Verified on iOS Simulator** for initial Phase 2 rollout; subsequent initial-render sync and `slot="bottom"` 2D POI fixes verified with `21` unit/regression tests. **Android unverified.**
+- **What's built (`main`):**
+  - Switch between **Mapbox Standard** (default) and **Satellite** maps, with an independent **2D (`0°`) / 3D (`55°` tilted elevation)** toggle.
+  - Keeps your camera position, zoom, overlays, and live markers intact when switching maps or toggling 3D.
+  - Automatically adjusts Standard map lighting for time of day (`day`, `dawn`, `dusk`, `night`).
+- **Testing status:** **Built & unit-tested** (`17` dedicated tests + `0` TypeScript errors). Still needs physical iOS/Android check and screenshots.
 
 ---
 
-## 3. Quick Share (Free-Ride) & Offline-First GPS Telemetry
+## 2. Topo Elevation Contours
 
-- **What is implemented (`main` across mobile & backend):**
-  - On-demand live location sharing for solo rides or shared team sessions with configurable fixed durations (`1h`, `3h`, `6h`), session extension, and server-enforced expiration.
-  - Synchronous local Stop cutoff with immediate UI reset, fail-closed foreground/background stop gates, and a dedicated durable offline stop-notification queue (works even with 0 recorded GPS pings).
-  - Strict GPS quality filtering (`≤ 35 m` horizontal accuracy, coordinate bounds, monotonic timestamps), mutex-serialized write-ahead local spooling, per-stint attribution across restarts, and peek-upload-ack batch delivery.
-  - Server-side per-`(session, rider)` advisory locking and late-batch presence guards enforcing latest-device-intent-wins semantics.
-- **Validation status:** **Implemented / Unit + Live Local PostgreSQL Verified; Native Device Pending** (`67` focused mobile tests independently verified; 7 sequential SQL assertions + live 2-connection Postgres concurrency test passed; physical iOS/Android background/offline recovery tracked in an open QA verification issue).
-- **Deep dive:** See [Offline-First GPS Telemetry & Quick Share](./deep-dive-offline-gps-quick-share.md).
-
----
-
-## 4. Real-Time Team & Event Safety Tracking
-
-- **What is implemented (`main` across mobile & web spectator boundary):**
-  - Real-time live rider markers on native Mapbox driven by an imperative competitor animation controller (smooth coordinate interpolation + immediate target snap on app resume to avoid stale trajectory playback).
-  - Structured safety status broadcasts (`OK`, `BREAKDOWN`, `MEDICAL`, `NEED_ASSISTANCE`, `WITHDRAWN`) with 140-character sanitized notes that bypass routine 5-second location throttling immediately.
-  - Rider incident map markers, device battery-level normalization and low/critical indicators, offline status banner, disconnection detection, and push notifications with deep-link routing into the live map.
-  - Live spectator tracking views and incident banners on the companion web portal.
-- **Validation status:** **Implemented / Unit-tested** across mobile and web suites; full multi-device live E2E regression remains tracked under open Maestro QA issues.
+- **What's built (`main`):**
+  - Vector elevation contour lines from Mapbox Terrain v2, turned on by default and saved across app restarts.
+  - Smart zoom levels so the map stays clean: major lines at `z11+`, elevation numbers at `z12+`, finer lines at `z14+`.
+  - Labels show in feet or meters based on your unit setting, and colors adjust for light/dark lighting and satellite imagery.
+  - Layered underneath Mapbox place names (`slot="bottom"`) so trails and contours don't cover up mountain or city labels in 2D view.
+  - Completely unmounts the layer when switched off so it doesn't waste data downloading tiles in the background.
+- **Testing status:** **Tested on iOS Simulator** for the initial rollout; follow-up fixes for cold-start rendering and 2D label overlap have `21` passing unit tests. **Not tested on Android yet.**
 
 ---
 
-## 5. On-Device Course Authoring & Event Management
+## 3. Quick Share & Offline-First GPS Tracking
 
-- **What is implemented (`main`):**
-  - Mobile event creation and management flows alongside a dedicated **Edit Map** screen.
-  - Interactive route line drawing, GPX upload, waypoint placement with selectable icons, GPU-rendered vertex handles, live total-distance readout, and undo/redo editing history isolated in a dedicated Zustand store.
-  - Shared client/server ride analytics contracts for distance, speed, elevation, and event leaderboards.
-- **Validation status:** **Implemented / Unit-tested** (drawing history, line/waypoint studio utilities, GPU vertex layer generation, and analytics parity contracts). Mobile physical-device E2E not formally documented.
+- **What's built (`main` on mobile & backend):**
+  - Quick live location sharing for solo rides or shared team sessions (`1h`, `3h`, or `6h` durations, extendable, auto-expiring on the server).
+  - Instant local Stop button cutoff, background GPS stop checks, and a saved offline Stop queue (works even if 0 GPS points were recorded).
+  - Drops inaccurate GPS fixes (`> 35 m` off), saves track points locally with per-ride IDs, and uploads in batches once online.
+  - Server-side session locking so a slow old Stop can't erase a brand-new Start.
+- **Testing status:** **Built + unit & live local Postgres tested; real-device test still open** (`67` focused mobile tests + 7 sequential SQL checks + 2-connection Postgres concurrency test passed; physical iOS/Android background recovery tracked in an open QA ticket).
+- **Read more:** [Offline GPS & Quick Share Deep Dive](./deep-dive-offline-gps-quick-share.md).
 
-*(Note: Event track replay playback is implemented on the companion web portal `main` branch only, not in the mobile client.)*
+---
+
+## 4. Live Team & Event Safety
+
+- **What's built (`main` on mobile & web):**
+  - Smoothly animated live rider pins on the map that snap straight to the latest spot when you reopen the app.
+  - Quick safety status check-ins (`OK`, `Breakdown`, `Medical`, `Need Assistance`, `Withdrawn`) with an optional 140-character note that sends immediately instead of waiting for the 5-second GPS timer.
+  - Incident pins on the map, phone battery indicators, offline banner, rider disconnection detection, and push notifications that jump straight to the live map.
+  - Live spectator map and incident banner on the companion web portal.
+- **Testing status:** **Built & unit-tested** on mobile and web; full multi-device Maestro E2E runs are still open QA tickets.
+
+---
+
+## 5. On-Device Route Editor & Event Tools
+
+- **What's built (`main`):**
+  - Create and manage events from your phone, plus a dedicated **Edit Map** screen.
+  - Draw route lines, upload GPX files, drop waypoint pins with icons, drag vertices, see total route distance live, and undo/redo edits.
+  - Shared distance, speed, elevation, and leaderboard calculations across mobile and backend.
+- **Testing status:** **Built & unit-tested** (drawing history, editing tools, vertex layers, and stats parity tests). Formal mobile E2E testing not recorded yet.
+
+*(Note: Post-event track replay is built in the companion web portal on `main`, not in the mobile app.)*
