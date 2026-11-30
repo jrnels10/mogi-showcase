@@ -1,0 +1,25 @@
+Copyright (c) 2026 Jacob Nelson. All rights reserved.
+
+Showcase Repository Terms
+-------------------------
+This repository (`mogi-showcase`) is a public engineering portfolio, architecture
+overview, and documentation showcase for MOGI.
+
+1. Viewing & Reference:
+   You may view and read the documentation, diagrams, and static showcase website
+   in this repository for evaluation, recruiting, or technical review purposes.
+
+2. No License to Underlying Application:
+   Nothing in this repository grants any license—express, implied, or otherwise—to
+   the underlying MOGI mobile application, web application, backend services,
+   database schemas, or proprietary source code, all of which remain closed source
+   and strictly proprietary.
+
+3. Brand Assets & Visual Materials:
+   The MOGI name, Switchback Track M logo, wordmarks, screenshots, and visual
+   assets in `assets/` are proprietary brand property and may not be copied,
+   redistributed, modified, or used commercially without prior written permission.
+
+4. No Warranty:
+   All documentation and materials in this repository are provided "AS IS",
+   without warranty of any kind, express or implied.
