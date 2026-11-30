@@ -10,10 +10,10 @@
           localStorage.getItem('color-scheme') ?? 'light dark';
       } catch {}
     </script>
-    <title>MOGI — App &amp; Architecture Showcase</title>
+    <title>MOGI — Live Multi-User Tracking</title>
     <meta
       name="description"
-      content="Public showcase of how MOGI is built: live multi-user tracking and 3D Mapbox visualization built with Expo React Native, offline GPS queuing, and Meshtastic support."
+      content="MOGI is a live tracking app that shows multiple people on one shared 2D or 3D map and keeps tracking even without cell service."
     />
     <link rel="icon" type="image/svg+xml" href="./assets/brand/mogi-logo-circle.svg" />
     <link rel="stylesheet" href="./styles.css" />
@@ -23,7 +23,7 @@
 
     <header class="site-header">
       <div class="container header-inner">
-        <a class="brand-link" href="#top" aria-label="MOGI Showcase Home">
+        <a class="brand-link" href="#top" aria-label="MOGI home">
           <img
             class="brand-wordmark brand-wordmark--light"
             src="./assets/brand/mogi-wordmark.svg"
@@ -41,10 +41,10 @@
         </a>
 
         <nav class="site-nav" aria-label="Primary">
-          <a href="#features">Features</a>
-          <a href="#architecture">Architecture</a>
+          <a href="#who">Who It's For</a>
+          <a href="#capabilities">Capabilities</a>
           <a href="#how-it-works">How It Works</a>
-          <a href="#docs">Docs</a>
+          <a href="#built">How It Was Built</a>
         </nav>
 
         <div class="header-actions">
@@ -68,286 +68,279 @@
               <span class="sr-only">Switch to light theme</span>
             </span>
           </button>
-          <a
-            class="btn btn--ghost"
-            href="https://github.com/jrnels10/mogi-showcase"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            GitHub
-          </a>
         </div>
       </div>
     </header>
 
     <main id="main">
-      <!-- Hero -->
+      <!-- What is MOGI -->
       <section class="hero" id="top">
         <div class="container hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow">Public Showcase · Private Source</p>
-            <h1>Live multi-user tracking and 3D maps built to work even offline.</h1>
+            <p class="eyebrow">Live Multi-User Tracking</p>
+            <h1>See everyone on one map, even off the grid.</h1>
             <p class="lead">
-              MOGI is an iOS and Android tracking app built with
-              <strong>Expo React Native</strong>, <strong>Mapbox 3D maps</strong>, and a
-              <strong>Supabase + Fastify</strong> backend. It lets you track and visualize multiple
-              users at the same time and keep tracking when signal drops—using local offline queuing
-              and <strong>Meshtastic</strong> support <em>(backend ingress merged; mobile Bluetooth in
-              progress)</em>.
+              MOGI is a live tracking app that lets you see multiple people on one shared map at the
+              same time, in 2D or 3D. When cell service drops, it keeps tracking by saving location
+              on the phone and relaying through Meshtastic radios.
             </p>
 
             <div class="hero-cta">
-              <a class="btn btn--primary" href="#how-it-works">See How MOGI Works</a>
-              <a class="btn btn--secondary" href="#architecture">Explore Architecture</a>
+              <a class="btn btn--primary" href="#how-it-works">How It Works</a>
+              <a class="btn btn--secondary" href="#built">How It Was Built</a>
             </div>
-
-            <dl class="stack-strip" aria-label="Tech stack">
-              <div>
-                <dt>Mobile</dt>
-                <dd>Expo 57 · React Native · TypeScript · Zustand</dd>
-              </div>
-              <div>
-                <dt>Maps</dt>
-                <dd>Mapbox Standard &amp; Satellite · 3D Terrain · Contours</dd>
-              </div>
-              <div>
-                <dt>Backend</dt>
-                <dd>Supabase (Postgres + Realtime) · Fastify 4 · Redis</dd>
-              </div>
-            </dl>
           </div>
 
-          <aside class="hero-visual" aria-label="App screenshot previews">
+          <aside class="hero-visual" aria-label="App preview">
             <div class="phone-frame">
               <div class="phone-frame__notch" aria-hidden="true"></div>
-              <div class="phone-frame__screen" id="activePreviewPanel">
-                <span class="status-pill status-pill--pending">Clean iOS Screenshot Coming (Phase 4)</span>
-                <h2 class="preview-title" id="previewTitle">Live Map — Standard 3D &amp; Contours</h2>
+              <div class="phone-frame__screen">
+                <img
+                  class="phone-frame__logo brand-wordmark--light"
+                  src="./assets/brand/mogi-logo-rounded-square.svg"
+                  alt=""
+                  width="64"
+                  height="64"
+                />
+                <img
+                  class="phone-frame__logo brand-wordmark--dark"
+                  src="./assets/brand/mogi-logo-rounded-square-dark.svg"
+                  alt=""
+                  width="64"
+                  height="64"
+                />
+                <h2 class="preview-title" id="previewTitle">Live Map</h2>
                 <p class="preview-caption" id="previewCaption">
-                  Tilted 3D terrain with elevation contour lines layered under map place names and
-                  live rider pins.
+                  Everyone in your group or event moving on one shared map in real time.
                 </p>
-                <button
-                  type="button"
-                  class="btn btn--ghost btn--sm"
-                  id="openLightboxBtn"
-                  aria-haspopup="dialog"
-                >
-                  View Capture Plan
-                </button>
               </div>
             </div>
 
-            <div class="preview-switcher" role="tablist" aria-label="Preview screens">
+            <div class="preview-switcher" role="tablist" aria-label="App screens">
               <button
                 type="button"
                 role="tab"
                 aria-selected="true"
                 class="preview-tab is-active"
-                data-title="Live Map — Standard 3D & Contours"
-                data-caption="Tilted 3D terrain with elevation contour lines layered under map place names and live rider pins."
-                data-filename="live-map-standard-3d.png"
+                data-title="Live Map"
+                data-caption="Everyone in your group or event moving on one shared map in real time."
               >
-                Standard 3D
+                Live Map
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected="false"
                 class="preview-tab"
-                data-title="Live Map — Satellite 3D"
-                data-caption="Satellite imagery with 3D elevation terrain and readable contour lines, keeping your camera spot when switching maps."
-                data-filename="live-map-satellite-3d.png"
+                data-title="3D Terrain"
+                data-caption="Standard or satellite maps, flat or tilted 3D, with topo contour lines."
               >
-                Satellite 3D
+                3D Terrain
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected="false"
                 class="preview-tab"
-                data-title="Quick Share Controls"
-                data-caption="Start or extend a 1h, 3h, or 6h live ride with teammates, with instant Stop and offline sync status."
-                data-filename="quick-share-controls.png"
+                data-title="Safety Check-Ins"
+                data-caption="Send a quick status like OK, Breakdown, or Medical so your group knows how you're doing."
               >
-                Quick Share
+                Check-Ins
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected="false"
                 class="preview-tab"
-                data-title="Phone Route Editor"
-                data-caption="Draw trail lines, import GPX files, drop waypoint pins, drag points, see live distance, and undo/redo."
-                data-filename="course-editor-mobile.png"
+                data-title="Route Builder"
+                data-caption="Draw routes, import GPX files, and drop waypoints right on your phone."
               >
-                Route Editor
+                Routes
               </button>
             </div>
           </aside>
         </div>
       </section>
 
-      <!-- Features -->
-      <section class="section section--tinted" id="features">
+      <!-- Who it's for -->
+      <section class="section section--tinted" id="who">
         <div class="container">
           <div class="section-header">
-            <p class="eyebrow">Merged on main</p>
-            <h2>What's Built</h2>
-            <p class="section-lead">
-              Everything below is merged on <code>main</code>, with clear notes on how each part has
-              been tested. Unfinished branch work is left out.
-            </p>
+            <p class="eyebrow">Who It's For</p>
+            <h2>Built for anyone tracking a group</h2>
           </div>
 
-          <div class="cards-grid">
+          <div class="cards-grid cards-grid--three">
             <article class="card">
-              <div class="card-top">
-                <h3>2D &amp; 3D Maps + Topo Contours</h3>
-                <span class="status-pill status-pill--verified">iOS Sim + Unit Tested</span>
-              </div>
+              <h3>Events &amp; Races</h3>
               <p>
-                Switch between Mapbox Standard and Satellite in flat 2D or tilted 3D terrain
-                (<code>1.5×</code> elevation). Vector contour lines show in feet or meters and sit
-                in <code>slot="bottom"</code> so they don't cover up map place names in 2D.
-              </p>
-              <p class="card-note">
-                Contours tested on iOS Simulator; Satellite 3D and 2D label fixes are unit-tested.
-                Not tested on Android yet.
+                Organizers set up a course, participants share their live location, and everyone can
+                follow along.
               </p>
             </article>
-
             <article class="card">
-              <div class="card-top">
-                <h3>Offline GPS &amp; Quick Share</h3>
-                <span class="status-pill status-pill--partial">Unit + Live Postgres</span>
-              </div>
+              <h3>Teams &amp; Groups</h3>
               <p>
-                Tapping Stop turns sharing off right away without waiting on the network. Bad GPS
-                fixes (<code>&gt; 35 m</code> off) get dropped, tracks save locally by Ride ID,
-                offline Stops queue even with 0 points, and Postgres locks prevent old Stops from
-                breaking new rides.
-              </p>
-              <p class="card-note">
-                67 focused mobile tests + live 2-connection Postgres test passed; real-phone
-                background testing is still open.
+                Friends, crews, or teams share their location with each other and check in on
+                safety.
               </p>
             </article>
-
             <article class="card">
-              <div class="card-top">
-                <h3>Live Team &amp; Event Safety</h3>
-                <span class="status-pill status-pill--partial">Unit Tested</span>
-              </div>
+              <h3>Outdoor &amp; Backcountry</h3>
               <p>
-                Smooth live rider pins that snap to the latest spot on reopen, quick safety
-                check-ins (<code>OK</code>, <code>Breakdown</code>, <code>Medical</code>,
-                <code>Need Assistance</code>, <code>Withdrawn</code>) that send right away, phone
-                battery indicators, and push alerts straight to the map.
-              </p>
-              <p class="card-note">
-                Mobile and web unit tests pass; multi-device E2E runs are still open.
-              </p>
-            </article>
-
-            <article class="card">
-              <div class="card-top">
-                <h3>Phone Route Editor</h3>
-                <span class="status-pill status-pill--partial">Unit Tested</span>
-              </div>
-              <p>
-                Draw routes right on your phone, import GPX files, drop waypoint icons, drag points,
-                watch total distance update live, and undo/redo changes—all kept in its own store
-                separate from live tracking.
-              </p>
-              <p class="card-note">
-                Editing, geometry, and ride-stats math are unit-tested; formal mobile E2E not
-                recorded yet.
+                Anyone heading into places where cell service is spotty or doesn't exist at all.
               </p>
             </article>
           </div>
         </div>
       </section>
 
-      <!-- Architecture -->
-      <section class="section" id="architecture">
+      <!-- Capabilities -->
+      <section class="section" id="capabilities">
         <div class="container">
           <div class="section-header">
-            <p class="eyebrow">Architecture</p>
-            <h2>How It's Put Together</h2>
-            <p class="section-lead">
-              Keeping stores small stops frequent GPS updates and map toggles from slowing down the
-              map, while Postgres handles shared-ride state safely when requests arrive late.
-            </p>
+            <p class="eyebrow">Key Capabilities</p>
+            <h2>What MOGI does</h2>
+          </div>
+
+          <div class="cards-grid">
+            <article class="card">
+              <h3>Multi-User Live Map</h3>
+              <p>See everyone in your group or event moving on the same map in real time.</p>
+            </article>
+            <article class="card">
+              <h3>2D &amp; 3D Maps</h3>
+              <p>
+                Switch between standard and satellite maps, flat or tilted 3D terrain, with topo
+                contour lines in feet or meters.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Safety Check-Ins</h3>
+              <p>
+                Send a quick status like <code>OK</code>, <code>Breakdown</code>,
+                <code>Medical</code>, or <code>Need Assistance</code>, plus battery levels and push
+                alerts.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Off-Grid Tracking</h3>
+              <p>
+                Location is saved on the phone when signal drops and sent once it's back, and
+                Meshtastic radios relay location where there's no cell coverage at all.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Routes on Your Phone</h3>
+              <p>
+                Draw a route, import a GPX file, drop waypoints, and see the total distance as you
+                go.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Session Stats</h3>
+              <p>Distance, speed, and elevation for every session, plus event leaderboards.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="section section--tinted" id="how-it-works">
+        <div class="container">
+          <div class="section-header">
+            <p class="eyebrow">How It Works</p>
+            <h2>From start to finish</h2>
+          </div>
+
+          <ol class="steps">
+            <li class="card">
+              <span class="step-number">1</span>
+              <h3>Start or join</h3>
+              <p>
+                Share your location with a group for a set amount of time, or join an event with a
+                planned route.
+              </p>
+            </li>
+            <li class="card">
+              <span class="step-number">2</span>
+              <h3>See everyone</h3>
+              <p>All participants show up live on the same 2D or 3D map.</p>
+            </li>
+            <li class="card">
+              <span class="step-number">3</span>
+              <h3>Stay tracked off-grid</h3>
+              <p>
+                When cell service drops, MOGI keeps recording and catches up later, or relays
+                through Meshtastic.
+              </p>
+            </li>
+            <li class="card">
+              <span class="step-number">4</span>
+              <h3>Stop &amp; review</h3>
+              <p>Stop sharing anytime and get a summary of distance, speed, and elevation.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- How it was built -->
+      <section class="section" id="built">
+        <div class="container">
+          <div class="section-header">
+            <p class="eyebrow">How It Was Built</p>
+            <h2>The tech behind MOGI</h2>
           </div>
 
           <div class="arch-grid">
             <div class="arch-panel">
-              <h3>Phone vs. Backend Split</h3>
-              <ol class="flow-list">
-                <li>
-                  <strong>Mobile App (Expo / React Native)</strong>
-                  <span>Fast UI, Mapbox native map, separate Zustand stores, GPS filtering, local track queue, and offline Stop queue.</span>
-                </li>
-                <li>
-                  <strong>Database &amp; Realtime (Postgres / Supabase)</strong>
-                  <span>Access rules, per-rider session locks during Start/Stop, duplicate-safe batch uploads, and live updates to riders and spectators.</span>
-                </li>
-                <li>
-                  <strong>API &amp; Stats Worker (Fastify 4 / Redis)</strong>
-                  <span>Extra HTTP endpoints, Redis caching, and background ride-summary calculations after a ride ends.</span>
-                </li>
-                <li>
-                  <strong>Web Portal (React / Vite)</strong>
-                  <span>Live spectator view, incident alerts, organizer route tools, and web-only event replay.</span>
-                </li>
-              </ol>
+              <h3>Tech Stack</h3>
+              <dl class="stack-list">
+                <div>
+                  <dt>Mobile App</dt>
+                  <dd>Expo, React Native, TypeScript, Zustand</dd>
+                </div>
+                <div>
+                  <dt>Maps</dt>
+                  <dd>Mapbox — standard &amp; satellite styles, 3D terrain, contour lines</dd>
+                </div>
+                <div>
+                  <dt>Location</dt>
+                  <dd>Background GPS tracking with local offline storage</dd>
+                </div>
+                <div>
+                  <dt>Off-Grid</dt>
+                  <dd>Meshtastic LoRa radios</dd>
+                </div>
+                <div>
+                  <dt>Backend</dt>
+                  <dd>Supabase (Postgres, Auth, Realtime), Fastify API, Redis</dd>
+                </div>
+                <div>
+                  <dt>Web</dt>
+                  <dd>React + Vite portal for spectators and organizers</dd>
+                </div>
+              </dl>
             </div>
 
             <div class="arch-panel">
-              <h3>Map Layer Order (Top to Bottom)</h3>
-              <ol class="layer-stack" reversed>
-                <li class="layer-chip layer-chip--top">
-                  <span>6</span>
-                  <div>
-                    <strong>Your Blue Dot &amp; Live Rider Pins</strong>
-                    <small>Smooth animation · snaps to current spot on reopen</small>
-                  </div>
+              <h3>How the Pieces Connect</h3>
+              <ol class="flow-list">
+                <li>
+                  <strong>Mobile App</strong>
+                  <span>Tracks location, shows the live map, and saves points on the phone when offline.</span>
                 </li>
-                <li class="layer-chip">
-                  <span>5</span>
-                  <div>
-                    <strong>Safety &amp; Incident Pins</strong>
-                    <small>Sent immediately instead of waiting on the 5 s timer</small>
-                  </div>
+                <li>
+                  <strong>Meshtastic Radios</strong>
+                  <span>Relay location over a LoRa mesh when there's no cell service.</span>
                 </li>
-                <li class="layer-chip">
-                  <span>4</span>
-                  <div>
-                    <strong>Recorded Tracks &amp; Event Course</strong>
-                    <small>Course lines and waypoint markers</small>
-                  </div>
+                <li>
+                  <strong>Backend</strong>
+                  <span>Stores sessions and tracks, and pushes live updates to everyone watching.</span>
                 </li>
-                <li class="layer-chip layer-chip--highlight">
-                  <span>3</span>
-                  <div>
-                    <strong>Mapbox Place &amp; Peak Names</strong>
-                    <small>Stay readable above trail lines in 2D</small>
-                  </div>
-                </li>
-                <li class="layer-chip">
-                  <span>2</span>
-                  <div>
-                    <strong>Trails &amp; Topo Contour Lines</strong>
-                    <small>Placed in <code>slot="bottom"</code> · unmounts when off</small>
-                  </div>
-                </li>
-                <li class="layer-chip layer-chip--base">
-                  <span>1</span>
-                  <div>
-                    <strong>Standard / Satellite Map + 3D Terrain</strong>
-                    <small>Mapbox DEM elevation · flat 2D or 55° 3D</small>
-                  </div>
+                <li>
+                  <strong>Web Portal</strong>
+                  <span>Lets spectators follow events live in a browser.</span>
                 </li>
               </ol>
             </div>
@@ -360,190 +353,33 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              Read the full Architecture doc (with diagrams) →
+              Read more about how MOGI was built →
             </a>
           </p>
         </div>
       </section>
 
-      <!-- Featured Deep Dive: How MOGI Works -->
-      <section class="section section--tinted" id="how-it-works">
-        <div class="container">
-          <div class="section-header">
-            <p class="eyebrow">Featured Deep Dive</p>
-            <h2>How MOGI Works</h2>
-            <p class="section-lead">
-              From starting a live group session to staying tracked without cell service and
-              wrapping up stats at the end, here is how all the pieces fit together.
-            </p>
-          </div>
-
-          <div class="case-grid">
-            <article class="card">
-              <h3>1. Start a Live Session or Join an Event</h3>
-              <p>
-                Kick off a Quick Share session with your group (<code>1h</code>, <code>3h</code>, or
-                <code>6h</code>) or join a scheduled event with a saved route and waypoints. Your
-                phone starts foreground and background GPS tracking and shares your live pin with
-                teammates and web spectators.
-              </p>
-            </article>
-
-            <article class="card">
-              <h3>2. Visualize Multiple Users on One 2D / 3D Map</h3>
-              <p>
-                Everyone in the group shows up on the same Mapbox Standard or Satellite map—in flat
-                2D or tilted 3D terrain with elevation contours. Live pins animate smoothly, phone
-                battery stays visible, and quick safety check-ins (<code>OK</code>,
-                <code>Breakdown</code>, <code>Medical</code>, <code>Need Assistance</code>,
-                <code>Withdrawn</code>) broadcast right away.
-              </p>
-            </article>
-
-            <article class="card">
-              <h3>3. Keep Tracking Offline When Signal Drops</h3>
-              <p>
-                Inaccurate GPS fixes (<code>&gt; 35 m</code> off) get dropped before saving. When
-                cell service disappears, track points stay queued locally on the phone by Ride ID
-                and upload automatically once signal comes back. Meshtastic LoRa backend ingress is
-                also merged on <code>main</code> for no-cell relay <em>(mobile Bluetooth client in
-                progress)</em>.
-              </p>
-            </article>
-
-            <article class="card">
-              <h3>4. Stop Cleanly &amp; Wrap Up Session Stats</h3>
-              <p>
-                Tapping Stop turns off sharing on your phone immediately—even with no signal or 0
-                GPS points—queues the Stop to sync safely without interfering with newer sessions,
-                and lets the backend compute final distance, speed, elevation, and leaderboard
-                summaries.
-              </p>
-            </article>
-          </div>
-
-          <div class="validation-split">
-            <div>
-              <h4>What's Verified</h4>
-              <ul>
-                <li>651 mobile unit tests passing on <code>main</code> (including 67 focused offline GPS/Stop tests) and 0 TypeScript errors.</li>
-                <li>7 live local Postgres scenarios + a real 2-connection concurrency test confirming safe Start/Stop locking in <code>pg_locks</code>.</li>
-              </ul>
-            </div>
-            <div>
-              <h4>What Still Needs Real-Device Testing</h4>
-              <ul>
-                <li>Physical iOS &amp; Android testing for OS background sleep, real cell dead zones, and force-closing the app mid-session.</li>
-                <li>Full automated Maestro E2E runs (setup is merged; full test flows are still open).</li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="hero-cta section-link-row">
-            <a
-              class="btn btn--primary"
-              href="https://github.com/jrnels10/mogi-showcase/blob/main/docs/architecture.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Read Full Architecture Doc
-            </a>
-            <a
-              class="btn btn--secondary"
-              href="https://github.com/jrnels10/mogi-showcase/blob/main/docs/deep-dive-offline-gps-quick-share.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Read Offline GPS Technical Deep Dive
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Docs & Contact -->
-      <section class="section" id="docs">
-        <div class="container docs-grid">
+      <!-- Contact -->
+      <section class="section section--tinted" id="contact">
+        <div class="container contact-row">
           <div>
-            <p class="eyebrow">Docs in This Repo</p>
-            <h2>Read the Full Writeups</h2>
-            <ul class="doc-links">
-              <li>
-                <a href="https://github.com/jrnels10/mogi-showcase/blob/main/README.md" target="_blank" rel="noopener noreferrer">
-                  <strong>README.md</strong>
-                  <span>Quick overview, tech stack, and system diagram</span>
-                </a>
-              </li>
-              <li>
-                <a href="https://github.com/jrnels10/mogi-showcase/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer">
-                  <strong>docs/architecture.md</strong>
-                  <span>App structure, Mapbox layers, and phone/backend split</span>
-                </a>
-              </li>
-              <li>
-                <a href="https://github.com/jrnels10/mogi-showcase/blob/main/docs/deep-dive-offline-gps-quick-share.md" target="_blank" rel="noopener noreferrer">
-                  <strong>docs/deep-dive-offline-gps-quick-share.md</strong>
-                  <span>Offline GPS, Stop-hang fix, timing races, and Postgres locks</span>
-                </a>
-              </li>
-              <li>
-                <a href="https://github.com/jrnels10/mogi-showcase/blob/main/docs/features.md" target="_blank" rel="noopener noreferrer">
-                  <strong>docs/features.md</strong>
-                  <span>What's merged on main and how it's been tested</span>
-                </a>
-              </li>
-            </ul>
+            <p class="eyebrow">Contact</p>
+            <h2>Want to learn more?</h2>
+            <p class="section-lead">The MOGI source code is private, but I'm happy to talk about the project.</p>
           </div>
-
-          <div class="contact-card">
-            <p class="eyebrow">Private Code &amp; Contact</p>
-            <h3>Source Code Is Private</h3>
-            <p>
-              This repo doesn't include any private app code, database schemas, API URLs, or keys.
-              The MOGI apps and brand assets remain closed source.
-            </p>
-            <div class="contact-links">
-              <a class="btn btn--secondary" href="https://github.com/jrnels10" target="_blank" rel="noopener noreferrer">
-                GitHub · @jrnels10
-              </a>
-              <a class="btn btn--ghost" href="https://github.com/jrnels10/mogi-showcase/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">
-                View LICENSE
-              </a>
-            </div>
-            <p class="contact-placeholder">
-              LinkedIn and email links can be added here whenever you're ready.
-            </p>
-          </div>
+          <a class="btn btn--primary" href="https://github.com/jrnels10" target="_blank" rel="noopener noreferrer">
+            GitHub · @jrnels10
+          </a>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <p>© 2026 Jacob Nelson. MOGI app code and brand assets are proprietary. All rights reserved.</p>
+        <p>© 2026 Jacob Nelson. All rights reserved.</p>
         <a href="#top">Back to top ↑</a>
       </div>
     </footer>
-
-    <!-- Native modal dialog for screenshot preview / capture plan -->
-    <dialog id="mediaLightbox" class="lightbox" closedby="any" aria-labelledby="lightboxTitle">
-      <div class="lightbox__surface">
-        <div class="lightbox__header">
-          <h2 id="lightboxTitle">Screenshot Plan</h2>
-          <form method="dialog">
-            <button type="submit" class="btn btn--ghost btn--sm" aria-label="Close preview dialog">
-              Close
-            </button>
-          </form>
-        </div>
-        <div class="lightbox__body">
-          <div class="lightbox__placeholder" id="lightboxPlaceholder">
-            <span class="status-pill status-pill--pending">Clean Screenshot Coming Soon</span>
-            <p id="lightboxCaption"></p>
-            <p class="lightbox__meta">Target file: <code id="lightboxFilename"></code></p>
-          </div>
-        </div>
-      </div>
-    </dialog>
 
     <script src="./app.js" defer></script>
   </body>

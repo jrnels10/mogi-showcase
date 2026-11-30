@@ -762,6 +762,91 @@ dialog.lightbox::backdrop {
 }
 
 /* Responsive */
+.cards-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.phone-frame__screen {
+  align-items: center;
+  text-align: center;
+  border-style: solid;
+}
+
+.phone-frame__logo {
+  width: 64px;
+  height: 64px;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.steps h3 {
+  margin: 0.75rem 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.steps p {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--text-muted);
+}
+
+.step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.stack-list {
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.stack-list dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.stack-list dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.94rem;
+}
+
+.contact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.contact-row h2 {
+  margin: 0 0 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .cards-grid--three,
+  .steps {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .hero-grid,
   .cards-grid,
