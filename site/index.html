@@ -346,6 +346,33 @@
             </div>
           </div>
 
+          <div class="arch-grid" style="margin-top: 1.25rem;">
+            <div class="arch-panel">
+              <h3>How GPS Data Gets Saved</h3>
+              <ol class="flow-list">
+                <li><strong>1. Record</strong><span>The phone collects and filters GPS observations, including while the screen is locked.</span></li>
+                <li><strong>2. Buffer and Upload</strong><span>Observations are saved locally and uploaded in batches; live marker broadcasts follow a separate path.</span></li>
+                <li><strong>3. Process</strong><span>When the ride ends, the backend calculates and verifies distance, time, speed and elevation statistics.</span></li>
+                <li><strong>4. Clean Up</strong><span>Raw GPS history is removed after eligible reconciliation, while ride statistics are retained.</span></li>
+              </ol>
+            </div>
+            <div class="arch-panel">
+              <h3>Live Position vs. Ride History</h3>
+              <ol class="flow-list">
+                <li><strong>Live Map</strong><span>Realtime messages and latest-position snapshots keep rider markers current.</span></li>
+                <li><strong>GPS History</strong><span>Timestamped GPS batches are stored temporarily for processing, not indefinitely as full tracks.</span></li>
+                <li><strong>Ride Summary</strong><span>Permanent analytics capture performance and elevation metrics.</span></li>
+                <li><strong>Private Tracks — Planned</strong><span>A future simplified route will be viewable by the rider, authorized teammates and organizer, never the public.</span></li>
+              </ol>
+            </div>
+          </div>
+
+          <p class="section-link-row">
+            <a class="text-link" href="https://github.com/jrnels10/mogi-showcase/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer">
+              Explore the GPS recording and telemetry architecture →
+            </a>
+          </p>
+
           <p class="section-link-row">
             <a
               class="text-link"
