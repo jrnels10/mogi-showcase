@@ -24,7 +24,6 @@
       const currentRendered = getStoredScheme() ?? systemScheme;
       const targetScheme = currentRendered === 'dark' ? 'light' : 'dark';
 
-      // If target matches system preference, clear stored override so OS switching works again
       if (targetScheme === systemScheme) {
         try {
           localStorage.removeItem(STORAGE_KEY);
@@ -39,66 +38,50 @@
     });
   }
 
-  // Keep color scheme synchronized across tabs
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEY) {
       applyColorScheme(event.newValue);
     }
   });
 
-  // Preview tab switcher & native <dialog> lightbox
-  const previewTabs = Array.from(document.querySelectorAll('.preview-tab'));
-  const previewTitle = document.getElementById('previewTitle');
-  const previewCaption = document.getElementById('previewCaption');
-  const openLightboxBtn = document.getElementById('openLightboxBtn');
-  const lightbox = document.getElementById('mediaLightbox');
-  const lightboxTitle = document.getElementById('lightboxTitle');
-  const lightboxCaption = document.getElementById('lightboxCaption');
-  const lightboxFilename = document.getElementById('lightboxFilename');
+  // Interactive 2D Topo / 3D Terrain preview toggle
+  const mapPreview = document.getElementById('mapModePreview');
+  const mapCaption = document.getElementById('mapModeCaption');
+  const mapModeBtns = Array.from(document.querySelectorAll('[data-map-mode]'));
 
-  let activeSlide = previewTabs[0] ?? null;
-
-  function selectSlide(tab) {
-    activeSlide = tab;
-    for (const btn of previewTabs) {
-      const isSelected = btn === tab;
-      btn.classList.toggle('is-active', isSelected);
-      btn.setAttribute('aria-selected', String(isSelected));
-    }
-    if (previewTitle) previewTitle.textContent = tab.dataset.title ?? '';
-    if (previewCaption) previewCaption.textContent = tab.dataset.caption ?? '';
-  }
-
-  for (const tab of previewTabs) {
-    tab.addEventListener('click', () => selectSlide(tab));
-  }
-
-  if (openLightboxBtn && lightbox instanceof HTMLDialogElement) {
-    openLightboxBtn.addEventListener('click', () => {
-      if (activeSlide) {
-        if (lightboxTitle) lightboxTitle.textContent = activeSlide.dataset.title ?? 'Capture Specification';
-        if (lightboxCaption) lightboxCaption.textContent = activeSlide.dataset.caption ?? '';
-        if (lightboxFilename) {
-          lightboxFilename.textContent = `assets/screenshots/${activeSlide.dataset.filename ?? ''}`;
-        }
+  for (const btn of mapModeBtns) {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mapMode === '3d' ? '3d' : '2d';
+      if (mapPreview) {
+        mapPreview.dataset.mode = mode;
       }
-      lightbox.showModal();
+      if (mapCaption) {
+        mapCaption.textContent =
+          mode === '3d'
+            ? 'Pitched 3D terrain relief & hillshade · Mapbox DEM'
+            : 'Standard & Satellite · Mapbox Terrain v2 contours in ft or m';
+      }
+      for (const other of mapModeBtns) {
+        const active = other === btn;
+        other.classList.toggle('is-active', active);
+        other.setAttribute('aria-selected', String(active));
+      }
     });
+  }
 
-    // Mandatory fallback for browsers without native <dialog closedby="any"> support (e.g. Safari)
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      lightbox.addEventListener('click', (event) => {
-        if (event.target !== lightbox) return;
-        const rect = lightbox.getBoundingClientRect();
-        const isInside =
-          rect.top <= event.clientY &&
-          event.clientY <= rect.top + rect.height &&
-          rect.left <= event.clientX &&
-          event.clientX <= rect.left + rect.width;
-        if (!isInside) {
-          lightbox.close();
-        }
-      });
-    }
+  // Interactive Safety Check-In status preview
+  const statusButtons = Array.from(document.querySelectorAll('[data-status-pick]'));
+  const statusBadge = document.getElementById('statusBadgePreview');
+
+  for (const btn of statusButtons) {
+    btn.addEventListener('click', () => {
+      for (const other of statusButtons) {
+        other.classList.toggle('is-selected', other === btn);
+      }
+      if (statusBadge) {
+        statusBadge.dataset.status = btn.dataset.statusPick ?? 'OK';
+        statusBadge.textContent = `Status: ${btn.dataset.statusLabel ?? 'All Good'}`;
+      }
+    });
   }
 })();
