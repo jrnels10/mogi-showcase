@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 16 346 156" fill="none">
+  <!-- Switchback Track M (integrated as the capital M of Mogi) -->
+  <path
+    d="M 28 120 L 28 46 L 72 88 L 116 46 L 116 85"
+    stroke="#AA3000"
+    stroke-width="16"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="116" cy="118.5" r="9.5" fill="#AA3000" />
+
+  <!-- Geometric "ogi" aligned to baseline y=128 and matching 16px stroke weight -->
+  <g fill="#AA3000">
+    <path fill-rule="evenodd" d="M 176 65 A 32 32 0 1 0 176 129 A 32 32 0 1 0 176 65 Z M 176 81 A 16 16 0 1 1 176 113 A 16 16 0 1 1 176 81 Z" />
+    <path fill-rule="evenodd" d="M 256 65 A 32 32 0 1 0 256 129 A 32 32 0 1 0 256 65 Z M 256 81 A 16 16 0 1 1 256 113 A 16 16 0 1 1 256 81 Z" />
+    <path d="M 272 66 H 288 V 128 A 32 32 0 0 1 236.3 153.2 L 246.15 140.6 A 16 16 0 0 0 272 128 Z" />
+    <rect x="310" y="66" width="16" height="62" rx="2" />
+    <circle cx="318" cy="46" r="9.5" />
+  </g>
+</svg>
