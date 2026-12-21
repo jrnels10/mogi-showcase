@@ -44,30 +44,23 @@
     }
   });
 
-  // Interactive 2D Topo / 3D Terrain preview toggle
-  const mapPreview = document.getElementById('mapModePreview');
-  const mapCaption = document.getElementById('mapModeCaption');
-  const mapModeBtns = Array.from(document.querySelectorAll('[data-map-mode]'));
-
-  for (const btn of mapModeBtns) {
-    btn.addEventListener('click', () => {
-      const mode = btn.dataset.mapMode === '3d' ? '3d' : '2d';
-      if (mapPreview) {
-        mapPreview.dataset.mode = mode;
-      }
-      if (mapCaption) {
-        mapCaption.textContent =
-          mode === '3d'
-            ? 'Pitched 3D terrain relief & hillshade · Mapbox DEM'
-            : 'Standard & Satellite · Mapbox Terrain v2 contours in ft or m';
-      }
-      for (const other of mapModeBtns) {
-        const active = other === btn;
-        other.classList.toggle('is-active', active);
-        other.setAttribute('aria-selected', String(active));
-      }
-    });
-  }
+  const ride = document.getElementById('ride');
+  const play = document.getElementById('playRide');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const start = () => {
+    if (!ride.src) ride.src = './ride.mp4';
+    ride.play().catch(() => { ride.controls = true; });
+  };
+  ride.addEventListener('play', () => { play.textContent = 'Pause map demo'; });
+  ride.addEventListener('pause', () => { play.textContent = 'Play map demo'; });
+  play.addEventListener('click', () => {
+    if (ride.paused) {
+      start();
+      if (window.innerWidth < 981) ride.scrollIntoView({block: 'center'});
+    } else ride.pause();
+  });
+  if (!motion.matches && !navigator.connection?.saveData) start();
+  motion.addEventListener('change', () => { if (motion.matches) ride.pause(); });
 
   // Interactive Safety Check-In status preview
   const statusButtons = Array.from(document.querySelectorAll('[data-status-pick]'));
@@ -85,3 +78,4 @@
     });
   }
 })();
+
