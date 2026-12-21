@@ -47,8 +47,8 @@
         </a>
 
         <nav class="site-nav" aria-label="Primary">
-          <a href="#who">Who It's For</a>
-          <a href="#capabilities">Capabilities</a>
+          <a href="#who">Who It’s For</a>
+          <a href="#capabilities">Features</a>
           <a href="#how-it-works">How It Works</a>
           <a href="#built">Architecture</a>
         </nav>
@@ -105,21 +105,17 @@
           <div class="hero-copy">
             <div class="hero-status-pill">
               <span class="status-dot status-dot--live" aria-hidden="true"></span>
-              <span>Live Multi-User Tracking · Cellular + LoRa Mesh</span>
+              <span>Live tracking for groups and events</span>
             </div>
 
-            <h1>See everyone on one map, even off the grid.</h1>
+            <h1>Know where your people are.</h1>
 
-            <p class="lead">
-              MOGI unifies 2D and 3D live tracking for races, riding squads, and backcountry crews.
-              When cell service drops, locations buffer locally on the phone and relay through
-              Meshtastic LoRa radios.
-            </p>
+            <p class="lead">Follow your group on a live map, check in along the way and give spectators a view of the race from anywhere.</p>
 
             <div class="hero-cta">
-              <a class="btn btn--primary" href="#capabilities">Explore Capabilities</a>
-              <a class="btn btn--ghost" href="#built">
-                <span>View Architecture</span>
+              <button class="btn btn--primary" id="playRide" aria-controls="ride" type="button">Play map demo</button>
+              <a class="btn btn--ghost" href="#capabilities">
+                <span>Explore features</span>
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14M13 5l7 7-7 7" />
                 </svg>
@@ -128,128 +124,9 @@
           </div>
 
           <!-- Dual-Device Product Showcase: Desktop Spectator Portal + Mobile Live Map HUD -->
-          <div class="hero-stage" aria-label="MOGI web spectator portal and mobile app live map preview">
-            <!-- Back Layer: Web Spectator Portal Window -->
-            <div class="portal-window">
-              <div class="portal-chrome">
-                <div class="portal-dots" aria-hidden="true">
-                  <span></span><span></span><span></span>
-                </div>
-                <span class="portal-title">Spectator Portal · Live Course</span>
-                <span class="portal-live-badge">
-                  <span class="status-dot status-dot--live" aria-hidden="true"></span>
-                  LIVE
-                </span>
-              </div>
-
-              <div class="portal-body">
-                <div class="portal-map">
-                  <svg class="portal-map-svg" viewBox="0 0 420 280" fill="none" aria-hidden="true">
-                    <!-- Topographic contour bands -->
-                    <path d="M-20 70C65 40 130 95 215 62C300 28 355 82 440 48" stroke="var(--topo-line)" stroke-width="1.2" />
-                    <path d="M-20 128C75 96 150 155 240 116C325 78 365 130 440 96" stroke="var(--topo-line)" stroke-width="1.2" />
-                    <path d="M-20 186C80 154 170 210 260 172C340 138 380 186 440 156" stroke="var(--topo-line)" stroke-width="1.2" />
-                    <path d="M-20 244C90 214 185 262 280 226C355 196 390 232 440 206" stroke="var(--topo-line)" stroke-width="1.2" />
-                    <ellipse cx="272" cy="112" rx="76" ry="42" stroke="var(--topo-line-strong)" stroke-width="1.2" />
-                    <ellipse cx="272" cy="112" rx="44" ry="23" stroke="var(--topo-line-strong)" stroke-width="1.2" />
-
-                    <!-- Switchback race course route -->
-                    <path
-                      d="M36 238 C 92 204, 134 198, 178 162 C 218 128, 232 146, 266 112 C 304 74, 344 76, 386 44"
-                      stroke="var(--brand)"
-                      stroke-width="3.2"
-                      stroke-linecap="round"
-                    />
-
-                    <!-- Cellular rider ring (Green) -->
-                    <circle cx="178" cy="162" r="10" fill="var(--surface)" stroke="#16A34A" stroke-width="3" />
-                    <circle cx="178" cy="162" r="3.5" fill="#16A34A" />
-
-                    <!-- Meshtastic LoRa rider ring (Blue) + top-left assistance dot -->
-                    <circle cx="266" cy="112" r="10" fill="var(--surface)" stroke="#2563EB" stroke-width="3" />
-                    <circle cx="266" cy="112" r="3.5" fill="#2563EB" />
-                    <circle cx="258" cy="103" r="4.5" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.5" />
-
-                    <!-- Cellular rider ring (Green) -->
-                    <circle cx="348" cy="64" r="10" fill="var(--surface)" stroke="#16A34A" stroke-width="3" />
-                    <circle cx="348" cy="64" r="3.5" fill="#16A34A" />
-                  </svg>
-
-                  <div class="map-chip map-chip--elev">Topo · 3D Terrain</div>
-                </div>
-
-                <aside class="portal-sidebar" aria-label="Active squad telemetry">
-                  <p class="portal-sidebar__label">Live Riders</p>
-                  <ul class="portal-roster">
-                    <li>
-                      <span class="roster-dot roster-dot--cell"></span>
-                      <span class="roster-name">A. Brooks</span>
-                      <span class="roster-tag roster-tag--cell">CELL</span>
-                    </li>
-                    <li>
-                      <span class="roster-dot roster-dot--mesh"></span>
-                      <span class="roster-name">M. Chen</span>
-                      <span class="roster-tag roster-tag--mesh">LORA</span>
-                    </li>
-                    <li>
-                      <span class="roster-dot roster-dot--cell"></span>
-                      <span class="roster-name">D. Ortiz</span>
-                      <span class="roster-tag roster-tag--cell">CELL</span>
-                    </li>
-                  </ul>
-                  <div class="portal-sidebar__footer">
-                    <span>Shared Map</span>
-                    <strong>2D · 3D</strong>
-                  </div>
-                </aside>
-              </div>
-            </div>
-
-            <!-- Front Layer: Overlapping Mobile Live Map HUD -->
-            <div class="phone-hud" aria-label="Mobile app Live Map HUD">
-              <div class="phone-hud__topbar">
-                <span class="hud-pill hud-pill--live">
-                  <span class="status-dot status-dot--live" aria-hidden="true"></span>
-                  LIVE
-                </span>
-                <span class="hud-pill hud-pill--mesh">MESH ON</span>
-              </div>
-
-              <div class="phone-hud__map">
-                <svg viewBox="0 0 180 175" fill="none" aria-hidden="true">
-                  <path d="M-10 42C40 24 85 58 190 28" stroke="var(--topo-line)" stroke-width="1.1" />
-                  <path d="M-10 86C48 64 98 102 190 74" stroke="var(--topo-line)" stroke-width="1.1" />
-                  <path d="M-10 132C55 112 108 144 190 118" stroke="var(--topo-line)" stroke-width="1.1" />
-                  <path d="M26 164 C 58 128, 86 112, 114 78 C 134 54, 152 40, 168 24" stroke="var(--brand)" stroke-width="2.6" stroke-linecap="round" />
-
-                  <!-- Teammate marker (Cellular green ring) -->
-                  <circle cx="56" cy="84" r="9" fill="var(--surface)" stroke="#16A34A" stroke-width="2.8" />
-                  <circle cx="56" cy="84" r="3" fill="#16A34A" />
-
-                  <!-- Teammate marker (Mesh blue ring) -->
-                  <circle cx="136" cy="52" r="9" fill="var(--surface)" stroke="#2563EB" stroke-width="2.8" />
-                  <circle cx="136" cy="52" r="3" fill="#2563EB" />
-
-                  <!-- Current user directional orange puck -->
-                  <circle cx="96" cy="112" r="18" fill="rgba(234, 88, 12, 0.2)" />
-                  <circle cx="96" cy="112" r="11" fill="#EA580C" stroke="#FFFFFF" stroke-width="2" />
-                  <path d="M96 105.5L101 116.5L96 114L91 116.5L96 105.5Z" fill="#FFFFFF" />
-                </svg>
-
-                <div class="hud-you-tag">
-                  <span class="hud-you-dot"></span>
-                  YOU
-                </div>
-              </div>
-
-              <div class="phone-hud__cockpit">
-                <div>
-                  <span class="cockpit-label">STATUS</span>
-                  <strong class="cockpit-value">All Good</strong>
-                </div>
-                <span class="cockpit-btn">Check-In</span>
-              </div>
-            </div>
+          <div class="demo-stage">
+            <img class="demo-secondary" src="./satellite.webp" alt="Satellite view of the Mt. Elden Loop course with rider locations" />
+            <video id="ride" class="demo-main" width="400" height="870" muted playsinline loop preload="none" poster="./topo.webp" aria-label="Recorded Mogi demo showing riders on Mt. Elden Loop and switching from topographic to satellite terrain"></video>
           </div>
         </div>
       </section>
@@ -260,29 +137,20 @@
           <div class="editorial-index">
             <article class="index-item">
               <span class="index-tag">01 · Events &amp; Races</span>
-              <h2>Live stage tracking &amp; spectator portals</h2>
-              <p>
-                Organizers draw or import a course, participants broadcast their live position, and
-                spectators follow every rider in real time from mobile or desktop.
-              </p>
+              <h2>Follow the race</h2>
+              <p>Set a course and let spectators follow participants from a phone or desktop.</p>
             </article>
 
             <article class="index-item">
               <span class="index-tag">02 · Teams &amp; Groups</span>
-              <h2>Squad coordination &amp; instant check-ins</h2>
-              <p>
-                Start a timed Quick Share session with your crew, see everyone on one shared map,
-                and broadcast one-tap safety statuses when someone stops.
-              </p>
+              <h2>Find your group</h2>
+              <p>See who’s ahead, who’s stopped and where to regroup on a run, ride or hike.</p>
             </article>
 
             <article class="index-item">
               <span class="index-tag">03 · Outdoor &amp; Backcountry</span>
-              <h2>Off-grid LoRa mesh &amp; local buffering</h2>
-              <p>
-                Built for canyons, ridges, and remote trails where cell towers disappear. MOGI
-                buffers GPS locally and relays updates over Meshtastic LoRa radios.
-              </p>
+              <h2>Beyond cell coverage</h2>
+              <p>Keep recording your route when the trail takes you out of cell range.</p>
             </article>
           </div>
         </div>
@@ -294,93 +162,27 @@
           <!-- Story 1: 2D & 3D Mapbox Maps with Interactive Mode Toggle -->
           <article class="story-row">
             <div class="story-visual">
-              <div class="visual-frame">
-                <div class="visual-frame__header">
-                  <span class="visual-frame__title">Mapbox Engine · Elevation Relief</span>
-                  <div class="seg-toggle" role="tablist" aria-label="Map view preview mode">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected="true"
-                      class="seg-toggle__btn is-active"
-                      data-map-mode="2d"
-                    >
-                      2D Topo
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected="false"
-                      class="seg-toggle__btn"
-                      data-map-mode="3d"
-                    >
-                      3D Terrain
-                    </button>
-                  </div>
-                </div>
-
-                <div class="map-preview-canvas" id="mapModePreview" data-mode="2d">
-                  <!-- 2D Contour SVG -->
-                  <svg class="map-mode-svg map-mode-svg--2d" viewBox="0 0 420 220" fill="none" aria-hidden="true">
-                    <ellipse cx="210" cy="112" rx="164" ry="82" stroke="var(--topo-line-strong)" stroke-width="1.2" />
-                    <ellipse cx="210" cy="112" rx="124" ry="60" stroke="var(--topo-line-strong)" stroke-width="1.2" />
-                    <ellipse cx="210" cy="112" rx="84" ry="39" stroke="var(--topo-line-strong)" stroke-width="1.3" />
-                    <ellipse cx="210" cy="112" rx="44" ry="20" stroke="var(--topo-line-strong)" stroke-width="1.3" />
-                    <path d="M56 172 C 138 142, 242 96, 366 56" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" />
-                    <circle cx="216" cy="108" r="7" fill="var(--brand)" stroke="#FFFFFF" stroke-width="2" />
-                  </svg>
-
-                  <!-- 3D Alpine Terrain SVG -->
-                  <svg class="map-mode-svg map-mode-svg--3d" viewBox="0 0 420 220" fill="none" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="ridgeGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="var(--brand)" stop-opacity="0.22" />
-                        <stop offset="100%" stop-color="var(--brand)" stop-opacity="0.02" />
-                      </linearGradient>
-                    </defs>
-                    <path d="M0 176 L72 118 L138 140 L214 62 L292 124 L354 88 L420 144 L420 220 L0 220 Z" fill="url(#ridgeGrad)" />
-                    <path d="M0 176 L72 118 L138 140 L214 62 L292 124 L354 88 L420 144" stroke="var(--topo-line-strong)" stroke-width="1.5" />
-                    <path d="M0 198 L94 150 L174 166 L248 106 L326 154 L420 128" stroke="var(--topo-line)" stroke-width="1.2" />
-                    <path d="M46 186 C 122 152, 168 112, 214 62 C 254 84, 304 114, 362 96" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" />
-                    <circle cx="214" cy="62" r="7" fill="var(--brand)" stroke="#FFFFFF" stroke-width="2" />
-                  </svg>
-
-                  <span class="map-preview-caption" id="mapModeCaption">
-                    Standard &amp; Satellite · Mapbox Terrain v2 contours in ft or m
-                  </span>
-                </div>
-              </div>
+              <img class="share-shot" src="./share.webp" alt="Quick Share controls for time remaining, distance, status, extending and stopping a share" loading="lazy" />
             </div>
-
             <div class="story-copy">
-              <span class="story-kicker">01 · Cartography</span>
-              <h2>2D &amp; 3D Mapbox maps with topo contours</h2>
-              <p>
-                Switch effortlessly between Mapbox Standard and Satellite imagery, flat 2D planning
-                views and pitched 3D terrain relief, with adaptive elevation contour lines in feet
-                or meters. Draw routes, import GPX files, and drop waypoints right on your phone.
-              </p>
+              <span class="story-kicker">01 · Quick Share</span>
+              <h2>Share for as long as you choose</h2>
+              <p>Start Quick Share with your team before you head out. Running late? Add an hour. Done for the day? Stop sharing right on your phone, even offline.</p>
             </div>
           </article>
 
           <!-- Story 2: Off-Grid Continuity (Reversed) -->
           <article class="story-row story-row--reverse">
             <div class="story-copy">
-              <span class="story-kicker">02 · Continuity</span>
-              <h2>Off-grid tracking via local buffering &amp; Meshtastic LoRa</h2>
-              <p>
-                When cell service drops in deep valleys, MOGI never stops recording. GPS
-                observations queue safely on-device for automatic upload when signal returns, while
-                paired Meshtastic LoRa radios relay live rider positions peer-to-peer across the
-                mesh.
-              </p>
+              <span class="story-kicker">02 · Off-grid tracking</span>
+              <h2>What happens when signal drops?</h2>
+              <p>Your phone saves GPS points and uploads them when service returns. For live updates beyond cell coverage, a paired Meshtastic radio can relay positions to an HQ gateway within radio range.</p>
             </div>
 
             <div class="story-visual">
               <div class="visual-frame">
                 <div class="visual-frame__header">
-                  <span class="visual-frame__title">Automatic Signal Handoff</span>
-                  <span class="visual-frame__meta">Zero lost breadcrumbs</span>
+                  <span class="visual-frame__title">How locations travel</span>
                 </div>
 
                 <div class="handoff-grid">
@@ -391,8 +193,8 @@
                         <circle cx="12" cy="12" r="2" />
                       </svg>
                     </span>
-                    <strong>Green Cellular</strong>
-                    <span>Live realtime upload</span>
+                    <strong>Cellular</strong>
+                    <span>Share live</span>
                   </div>
 
                   <div class="handoff-card">
@@ -403,8 +205,8 @@
                         <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" />
                       </svg>
                     </span>
-                    <strong>Local Buffer</strong>
-                    <span>On-device offline queue</span>
+                    <strong>Phone only</strong>
+                    <span>Sync on reconnect</span>
                   </div>
 
                   <div class="handoff-card">
@@ -417,8 +219,8 @@
                         <path d="M12 13.5V21" />
                       </svg>
                     </span>
-                    <strong>Blue LoRa Mesh</strong>
-                    <span>Meshtastic radio relay</span>
+                    <strong>Radio</strong>
+                    <span>Relay to HQ</span>
                   </div>
                 </div>
               </div>
@@ -459,13 +261,8 @@
 
             <div class="story-copy">
               <span class="story-kicker">03 · Safety</span>
-              <h2>One-tap safety check-ins &amp; clear rider status rings</h2>
-              <p>
-                Outer marker rings communicate connectivity at a glance — green for cellular, blue
-                for LoRa mesh, gray when disconnected — while an independent top-left badge surfaces
-                <code>Breakdown</code>, <code>Need Help</code>, or <code>Medical</code> alerts with
-                optional notes and push notifications.
-              </p>
+              <h2>See who needs a hand</h2>
+              <p>A teammate stops moving. Are they taking a break or dealing with a breakdown? Try the status buttons to see how a check-in makes that clear.</p>
             </div>
           </article>
         </div>
@@ -488,7 +285,7 @@
             <li class="workflow-step">
               <span class="workflow-num">02</span>
               <h3>See everyone</h3>
-              <p>All riders appear live on one shared 2D or 3D map with connectivity rings and safety badges.</p>
+              <p>Switch between topo and satellite views to see where people are along the route.</p>
             </li>
             <li class="workflow-step">
               <span class="workflow-num">03</span>
@@ -498,7 +295,7 @@
             <li class="workflow-step">
               <span class="workflow-num">04</span>
               <h3>Stop &amp; review</h3>
-              <p>End sharing anytime to compute verified distance, speed, elevation, and event leaderboards.</p>
+              <p>Stop sharing and review your distance, speed and elevation.</p>
             </li>
           </ol>
         </div>
@@ -634,3 +431,4 @@
     <script src="./app.js" defer></script>
   </body>
 </html>
+
